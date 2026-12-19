@@ -6,8 +6,14 @@ import itertools
 import math
 import operator
 import random
+import sys
 import time
 from fractions import Fraction
+
+
+CLOSE_TOL = 2e-10
+PSD_RTOL = 1e-12
+COMMUTATOR_RTOL = 1e-12
 
 
 def require(condition, message):
@@ -15,16 +21,29 @@ def require(condition, message):
         raise ArithmeticError(message)
 
 
-def close(actual, expected, message, tol=2e-10):
-    if isinstance(actual, (list, tuple)):
-        require(len(actual) == len(expected), message)
-        for first, second in zip(actual, expected):
+def paired(first, second):
+    require(len(first) == len(second), "length mismatch")
+    return zip(first, second)
+
+
+def shape(matrix):
+    require(matrix and all(len(row) == len(matrix[0]) for row in matrix), "empty or ragged matrix")
+    return len(matrix), len(matrix[0])
+
+
+def close(actual, expected, message, tol=CLOSE_TOL):
+    sequence = isinstance(actual, (list, tuple))
+    require(sequence == isinstance(expected, (list, tuple)), message)
+    if sequence:
+        for first, second in paired(actual, expected):
             close(first, second, message, tol)
     else:
-        require(abs(actual - expected) <= tol * (1 + abs(expected)), message)
+        if not abs(actual - expected) <= tol * (1 + abs(expected)):
+            raise ArithmeticError(f"{message}: {actual} vs {expected}, tolerance {tol:g}*(1+|expected|)")
 
 
 def dot(first, second):
+    require(len(first) == len(second), "dot product length mismatch")
     return sum(map(operator.mul, first, second))
 
 
@@ -37,7 +56,7 @@ def scaled(vector, factor):
 
 
 def shift(vector, direction, factor=1):
-    return [value + factor * delta for value, delta in zip(vector, direction)]
+    return [value + factor * delta for value, delta in paired(vector, direction)]
 
 
 def unit(vector):
@@ -58,6 +77,7 @@ def identity(dim):
 
 
 def transpose(matrix):
+    shape(matrix)
     return list(zip(*matrix))
 
 
@@ -70,6 +90,7 @@ def scale(matrix, factor):
 
 
 def combine(first, second, factor=1):
+    require(shape(first) == shape(second), "matrix sum shape mismatch")
     return [shift(row, other, factor) for row, other in zip(first, second)]
 
 
@@ -78,6 +99,7 @@ def matvec(matrix, vector):
 
 
 def multiply(first, second):
+    require(shape(first)[1] == len(second), "matrix product shape mismatch")
     columns = transpose(second)
     return [[dot(row, column) for column in columns] for row in first]
 
@@ -101,6 +123,9 @@ def power(matrix, exponent):
 
 
 def mean(matrices):
+    require(matrices, "empty matrix average")
+    dimensions = shape(matrices[0])
+    require(all(shape(matrix) == dimensions for matrix in matrices), "matrix average shape mismatch")
     return [[sum(column) / len(matrices) for column in zip(*rows)]
             for rows in zip(*matrices)]
 
@@ -129,6 +154,7 @@ def orthonormal(vectors):
 
 def eliminate(matrix, right):
     dim = len(matrix)
+    require(shape(matrix) == (dim, dim) and shape(right)[0] == dim, "linear system shape mismatch")
     rows = [list(row) + list(extra) for row, extra in zip(matrix, right)]
     determinant = 1
     for col in range(dim):
@@ -162,13 +188,14 @@ def solve_vector(matrix, right):
 
 
 def positive_definite(matrix, offset=0):
-    """Cholesky test of the symmetric part plus offset times the identity."""
+    """Strict floating Cholesky test for bisection and approximate comparisons only."""
+    require(shape(matrix)[1] == len(matrix), "expected a square matrix")
     lower = []
     for index, row in enumerate(matrix):
         current = []
         for col, earlier in enumerate(lower):
             entry = (row[col] + matrix[col][index]) / 2
-            current.append((entry - dot(current, earlier)) / earlier[-1])
+            current.append((entry - dot(current, earlier[:-1])) / earlier[-1])
         pivot = row[index] + offset - norm_sq(current)
         if not pivot > 0:
             return False
@@ -178,7 +205,11 @@ def positive_definite(matrix, offset=0):
 
 
 def dominated(smaller, bigger, message):
-    require(positive_definite(combine(bigger, smaller, -1), 2e-9), message)
+    difference = combine(bigger, smaller, -1)
+    require(len(difference) == len(difference[0]), "expected square forms")
+    size = max(sum(map(abs, row)) for matrix in (smaller, bigger) for row in matrix)
+    slack = PSD_RTOL * size
+    require(size == 0 or positive_definite(difference, slack), f"{message}: PSD slack {slack:g}")
 
 
 def largest_eigenvalue(matrix):
@@ -273,7 +304,7 @@ def shuffle_checks():
             prefixes = [product(order[:length]) for order in orders]
             after = mean([pullback(energy, prefix) for prefix in prefixes])
             seen = mean([pullback(scale(combine(eye, mean(order[:length]), -1), length), prefix)
-                         for order, prefix in zip(orders, prefixes)])
+                         for order, prefix in paired(orders, prefixes)])
             spent = combine(eye, mean([gram(prefix) for prefix in prefixes]), -1)
             dominated(seen, scale(spent, 8), "prefix seen loss")
             dominated(after, scale(energy, 32), "prefix population loss")
@@ -292,13 +323,28 @@ def shuffle_checks():
 
 
 def real_form(matrix):
+    shape(matrix)
     real = [[value.real for value in row] for row in matrix]
     imag = [[value.imag for value in row] for row in matrix]
-    return ([first + scaled(second, -1) for first, second in zip(real, imag)] +
-            [second + first for first, second in zip(real, imag)])
+    return ([first + scaled(second, -1) for first, second in paired(real, imag)] +
+            [second + first for first, second in paired(real, imag)])
+
+
+def power_near_identity(increment, exponent):
+    """Power I+increment while retaining small changes to the diagonal."""
+    eye = identity(len(increment))
+    result = scale(eye, 0)
+    while exponent:
+        if exponent % 2:
+            result = combine(combine(result, increment), multiply(result, increment))
+        exponent //= 2
+        if exponent:
+            increment = combine(scale(increment, 2), multiply(increment, increment))
+    return combine(eye, result)
 
 
 def wave_check(tasks, epochs, dim, nullity):
+    require(tasks >= 2 and epochs >= 1 and dim >= 2 and 1 <= nullity <= dim, "cyclic domain")
     length = tasks // 3 if tasks >= 12 else 0
     ramps = max(1, tasks // 4)
     dwell = tasks - length - 2 * ramps
@@ -310,7 +356,7 @@ def wave_check(tasks, epochs, dim, nullity):
         base = [[1.0], [0.0]]
         extra = [0.0, 1.0]
         frames = [base] * length
-        rotation = identity(1)
+        rotation_change = [[0.0]]
         pulse = [1.0]
     else:
         turn = 2 * math.pi / length
@@ -323,17 +369,24 @@ def wave_check(tasks, epochs, dim, nullity):
         extra = [row[0] for row in real_form(scale(lower, -1) + upper)]
         frames = [real_form(upper + scale(lower, cmath.exp(1j * turn * slot)))
                   for slot in range(1, length + 1)]
-        factors = [(1 - value + value * cmath.exp(-1j * turn)) ** length for value in shares]
-        close([value / abs(value) for value in factors],
-              [cmath.exp(-1j * length * angle) for angle in phase], "winding direction")
-        require(epochs * max(1 - abs(value) for value in factors) <= 1 / 8 + 1e-7,
-                "rotation loss")
-        rotation = real_form(diagonal(factors))
+        changes = []
+        for share, angle in paired(shares, phase):
+            chord = 1 - share + share * cmath.exp(-1j * turn)
+            require(math.isclose(cmath.phase(chord), -angle, rel_tol=CLOSE_TOL), "winding direction")
+            loss_sq = 4 * share * (1 - share) * math.sin(turn / 2) ** 2
+            log_radius = length * math.log1p(-loss_sq) / 2
+            radius = math.exp(log_radius)
+            loss = -math.expm1(log_radius)
+            require(0 <= epochs * loss <= 1 / 8, "rotation loss")
+            winding = length * angle
+            changes.append(complex(-loss - 2 * radius * math.sin(winding / 2) ** 2,
+                                   -radius * math.sin(winding)))
+        rotation_change = real_form(diagonal(changes))
         pulse = [1 / math.sqrt(modes)] * modes + [0.0] * modes
     wave = matvec(base, pulse)
 
     def tilted(angle):
-        displacement = shift(scaled(wave, math.cos(angle) - 1), extra, math.sin(angle))
+        displacement = shift(scaled(wave, -2 * math.sin(angle / 2) ** 2), extra, math.sin(angle))
         return combine(base, outer(displacement, pulse))
 
     frames.extend(tilted(alpha * slot / ramps) for slot in range(1, ramps + 1))
@@ -343,20 +396,29 @@ def wave_check(tasks, epochs, dim, nullity):
             "witness size")
     projectors = [multiply(frame, transpose(frame)) for frame in frames]
     cycle = product(projectors)
-    attenuation = math.cos(alpha / ramps) ** (2 * ramps)
-    require(1 - attenuation <= modes / (8 * epochs) + 1e-10, "tilt loss")
-    tilt = combine(identity(len(pulse)), outer(pulse, pulse), attenuation - 1)
-    ordered = multiply(tilt, rotation)
+    delta = -math.expm1(2 * ramps * math.log1p(-2 * math.sin(alpha / (2 * ramps)) ** 2))
+    require(0 < epochs * delta <= modes / 8, "tilt loss")
+    tilt_change = scale(outer(pulse, pulse), -delta)
+    coupling = multiply(tilt_change, rotation_change)
+    increment = combine(combine(tilt_change, rotation_change), coupling)
+    ordered = combine(identity(len(pulse)), increment)
     close(multiply(cycle, base), multiply(base, ordered), "constructed product")
     if modes > 1:
-        commutator = combine(multiply(rotation, tilt), ordered, -1)
-        require(sum(map(norm_sq, commutator)) > 1e-26, "reversed product should be detected")
-    end = matvec(power(cycle, epochs), wave)
-    require(dot(wave, end) >= 0.5 - 2e-6, "coherent return")
+        commutator = combine(multiply(rotation_change, tilt_change), coupling, -1)
+        observed = sum(map(norm_sq, commutator))
+        center = sum(change.real for change in changes) / modes
+        spread = sum((change.real - center) ** 2 + change.imag ** 2 for change in changes) / modes
+        expected = 2 * delta ** 2 * spread
+        require(expected > 0 and math.isclose(observed, expected, rel_tol=COMMUTATOR_RTOL),
+                f"reversed product: squared commutator {observed:g} vs {expected:g}")
+    end = matvec(base, matvec(power_near_identity(increment, epochs), pulse))
+    if tasks * epochs * sys.float_info.epsilon < 1e-7:
+        close(matvec(power(cycle, epochs), wave), end, "direct cycle power", tol=2e-6)
+    require(dot(wave, end) >= 0.5, "coherent return")
     losses = [norm_sq(shift(end, matvec(proj, end), -1)) for proj in projectors]
     risk = sum(losses) / tasks
     require(risk >= alpha ** 2 / 96, "peak forgotten loss")
-    require(risk <= min(1, 2 * tasks * min(tasks, nullity) / epochs) + 1e-7,
+    require(risk <= min(1, 2 * tasks * min(tasks, nullity) / epochs) * (1 + CLOSE_TOL),
             "cyclic nullity bound")
     offset = tasks // 2
     start = frames[-offset - 1]
@@ -374,7 +436,7 @@ def cyclic_checks():
     for tasks in range(2, 17):
         for epochs in (1, 3, 61):
             wave_check(tasks, epochs, 2, 1)
-    for case in [(768, 2, 8, 4), (1536, 25000, 12, 6), (3072, 65000, 20, 10),
+    for case in [(768, 2, 8, 4), (768, 10**10, 8, 4), (1536, 25000, 12, 6), (3072, 65000, 20, 10),
                  (2304, 31000, 16, 2)]:
         modes, ratio = wave_check(*case)
         print("cyclic T=%d n=%d modes=%d nF/(T*modes)=%.6g" % (*case[:2], modes, ratio))
@@ -390,7 +452,7 @@ def dirichlet(rng, count, shape=1.0):
 
 
 def divergence(first, second):
-    return sum(mass * math.log(mass / other) for mass, other in zip(first, second) if mass)
+    return sum(mass * math.log(mass / other) for mass, other in paired(first, second) if mass)
 
 
 def information_checks():
@@ -419,7 +481,7 @@ def information_checks():
             mass += scores[choice]
             powers += sum(score ** order for score in scores)
             cells += 1
-            for column, score in zip(transpose(weighted), scores):
+            for column, score in paired(transpose(weighted), scores):
                 brute = sum(math.prod(replica) for replica in itertools.product(column, repeat=order))
                 close(brute, score ** order, "collision expansion", tol=2e-13)
         require(divergence(routed, other) <= divergence(prior, alternative) + 1e-12,
@@ -460,7 +522,7 @@ def information_checks():
             charges = []
             for first in range(1, replicas + 1):
                 cuts = [0] + list(range(first, horizon, replicas)) + [horizon]
-                require(all(1 <= end - start <= replicas for start, end in zip(cuts, cuts[1:])),
+                require(all(1 <= end - start <= replicas for start, end in paired(cuts[:-1], cuts[1:])),
                         "block lengths")
                 charges.append(sum(budgets[index] for index in cuts[1:-1]))
             require(sum(charges) == sum(budgets) and replicas * min(charges) <= sum(budgets),
@@ -470,6 +532,73 @@ def information_checks():
 
 def project_ball(vector):
     return scaled(vector, 1 / max(1, math.sqrt(norm_sq(vector))))
+
+
+def positive_semidefinite(matrix, offset=0):
+    """Exact Schur complements for the closed spectral test on the dyadic fixtures."""
+    dim = len(matrix)
+    require(shape(matrix) == (dim, dim), "expected a square Gram matrix")
+    work = [list(map(Fraction, row)) for row in matrix]
+    require(work == [list(row) for row in transpose(work)], "asymmetric Gram matrix")
+    for index, row in enumerate(work):
+        row[index] += Fraction(offset)
+    for index, row in enumerate(work):
+        pivot = row[index]
+        if pivot < 0:
+            return False
+        if pivot == 0:
+            if any(row[index + 1:]):
+                return False
+            continue
+        for other in work[index + 1:]:
+            if other[index]:
+                factor = other[index] / pivot
+                for col in range(index + 1, dim):
+                    other[col] -= factor * row[col]
+    return True
+
+
+def batch_decision(rounded, height, dim):
+    spent = 0
+    retained = []
+    for row in rounded:
+        require(len(row) == dim and len(retained) < height, "batch shape mismatch")
+        spent += norm_sq(row)
+        if spent > 16 * height * dim:
+            return "overflow", len(retained) + 1, None
+        retained.append(row)
+    require(len(retained) == height, "short batch")
+    normal_matrix = gram(retained)
+    if not positive_semidefinite(normal_matrix, -Fraction(height, 4)):
+        return "spectral rejection", height, None
+    return "accept", height, normal_matrix
+
+
+def numerical_controls():
+    print(f"tolerances: close {CLOSE_TOL:g}*(1+|expected|), PSD {PSD_RTOL:g}*max row sum, "
+          f"squared commutator {COMMUTATOR_RTOL:g} relative, direct power 2e-6*(1+|expected|)")
+    for operation, arguments in [(dot, ([1], [1, 2])), (shift, ([1], [])),
+                                 (transpose, ([[1], [1, 2]],)), (combine, ([[1]], [[1], [2]])),
+                                 (dominated, ([[1e-9]], [[0]], "false domination"))]:
+        try:
+            operation(*arguments)
+        except ArithmeticError:
+            continue
+        raise ArithmeticError(f"negative control passed: {operation.__name__}")
+    dominated([[0]], [[0]], "zero forms")
+    require(positive_semidefinite([[2048]], -2048), "closed spectral endpoint")
+    require(not positive_semidefinite([[0, 1], [1, 0]]), "zero pivot with coupling")
+    dim = 32
+    height = 256 * dim
+    threshold = scale(identity(dim), 32) * 2
+    full_row = [2048] + [0] * (dim - 1)
+    for prefix, outcome in [(threshold, "accept"), (threshold[:-1], "spectral rejection"),
+                            ([full_row], "spectral rejection"), (threshold * 64, "accept")]:
+        padded = prefix + [[0] * dim] * (height - len(prefix))
+        require(batch_decision(padded, height, dim)[:2] == (outcome, height), "batch boundary")
+    require(batch_decision([full_row, threshold[0]], height, dim) == ("overflow", 2, None),
+            "reject on prefix without consuming the suffix")
+    print("shape, small false PSD inequality, inclusive batch thresholds, rank and overflow: OK")
 
 
 def quantized_checks():
@@ -490,9 +619,8 @@ def quantized_checks():
             label = dot(row, target) + math.copysign(tick, row[0])
             stored.append(tick * round((label - dot(row, estimate)) / tick))
             rounded.append([step * math.floor(value / step + rng.random()) for value in row])
-        require(sum(map(norm_sq, rounded)) <= 16 * rows * dim, "packed Frobenius radius")
-        normal_matrix = gram(rounded)
-        require(positive_definite(normal_matrix, -rows / 4), "batch acceptance")
+        outcome, _, normal_matrix = batch_decision(rounded, rows, dim)
+        require(outcome == "accept", outcome)
         change = solve_vector(normal_matrix, matvec(transpose(rounded), stored))
         projected = project_ball(shift(estimate, change))
         grid = tick / math.sqrt(dim)
@@ -525,7 +653,7 @@ def stream_stress(seconds):
         saved = []
         energy = scale(eye, 0)
         for _ in range(tasks):
-            frame = orthonormal(list(map(operator.mul, normal(rng, dim), spread))
+            frame = orthonormal([value * factor for value, factor in paired(normal(rng, dim), spread)]
                                 for _ in range(rank))
             columns = transpose(frame)
             energy = combine(energy, gram(frame))
@@ -563,6 +691,7 @@ def main():
                         help="minimum duration of the preliminary diagnostic")
     args = parser.parse_args()
     require(math.isfinite(args.stress_seconds) and args.stress_seconds >= 0, "invalid duration")
+    numerical_controls()
     stream_stress(args.stress_seconds)
     information_checks()
     quantized_checks()

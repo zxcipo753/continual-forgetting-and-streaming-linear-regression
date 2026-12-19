@@ -1,5 +1,6 @@
 cff-version: 1.2.0
-message: "Please cite the manuscript using the authors and title below."
+message: "For the results, please cite the preprint under preferred-citation using its Zenodo concept DOI. The software entry describes the accompanying verifier."
+type: software
 title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
 authors:
   - given-names: Peiwei
@@ -13,6 +14,37 @@ contact:
   - given-names: Qian
     family-names: Peng
     email: qianpeng@student.unimelb.edu.au
-version: "1.0.0"
-date-released: 2026-12-20
+version: "1.1.0"
+date-released: "2026-12-20"
 repository-code: "https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression"
+preferred-citation:
+  type: article
+  status: preprint
+  title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
+  authors:
+    - given-names: Peiwei
+      family-names: Wu
+      orcid: "https://orcid.org/0009-0008-3096-1669"
+    - given-names: Qian
+      family-names: Peng
+      orcid: "https://orcid.org/0009-0009-2486-2485"
+      email: qianpeng@student.unimelb.edu.au
+  publisher:
+    name: Zenodo
+  year: 2026
+  date-released: "2026-12-20"
+  version: "1.1.0"
+  doi: "10.5281/zenodo.25423204"
+references:
+  - type: article
+    status: preprint
+    scope: "Previous version of the manuscript"
+    title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
+    authors:
+      - given-names: Peiwei
+        family-names: Wu
+      - given-names: Qian
+        family-names: Peng
+    year: 2026
+    version: "1.0.0"
+    doi: "10.5281/zenodo.25423205"

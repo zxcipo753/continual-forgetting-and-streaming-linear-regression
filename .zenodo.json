@@ -2,7 +2,7 @@
   "title": "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publication_date": "2026-12-20",
   "creators": [
     {
@@ -14,7 +14,7 @@
       "orcid": "0009-0009-2486-2485"
     }
   ],
-  "description": "For normalized jointly realizable linear tasks, nearest-solution projection has worst-case expected last-iterate forgetting of order 1/k after k visits under uniform independent sampling, a uniform permutation prefix, or independent reshuffling. Repeating a fixed order of T tasks for n passes gives worst-case forgetting of order min{1, T min(T,q)/n} when at least one task kernel has dimension at most q. Real orthogonal projections attain the lower bound. For one-pass estimation of a uniform unit signal from fresh exact linear measurements with independent entries of bounded density and second moment, the sample horizon plus cumulative persistent bits divided by the squared dimension is at least a constant times the dimension times the logarithm of inverse accuracy. For Gaussian rows a finite-state construction matches the constant-budget sample lower bound above a sufficient vector storage threshold, even with nonanticipating noise bounded by one hundredth of the target error.",
+  "description": "For T,d ≥ 2, consider T jointly realizable linear tasks in dimension d, with operator norms and minimum common solution norm at most one. Nearest-solution projection starts at zero. Forgetting F_k is the mean squared residual at the last iterate over all k visits, counting repeats. For each k ≥ 2, the supremum of E[F_k] over instances fixed before sampling is Θ(1/k) under uniform independent visits, a uniform permutation prefix (k ≤ T), or independent uniform reshuffling with a possibly incomplete last epoch. The reshuffling proof compares the mean displacement operator of an epoch to its mean defect. For a fixed cycle after n ≥ 1 passes and any additional prefix shorter than T, the supremum of forgetting over instances with at least one kernel of dimension at most q, 1 ≤ q ≤ d, is Θ(min{1, T min(T,q)/n}). Coupled real projections attain this order; q = d gives the unrestricted law.\n\nFor d ≥ 32 and 0 < ε ≤ 1/10, consider one-pass recovery of a uniform unit signal from fresh exact linear equations. The design is independent of the signal and has independent entries with densities bounded by K and second moments at most K², for K ≥ 1. Euclidean error at most ε with probability at least 1/d requires a deterministic horizon N > d/4 and N + (M_1 + ... + M_{N-1})/d² ≥ c_K d log(1/ε), where M_i caps persistent bits after pair i. Staggered block boundaries yield this charge even with bounded stopping and uncompressed access to the current pair. For standard Gaussian rows and a budget M ≥ C d log(d/ε) fixed across time, the sample complexity at success probability at least 2/3 is Θ(d[1 + log(1/ε)/(1 + M/d²)]). The upper bound uses terminal-state readout, with rounded batches at high memory, and holds for every signal of norm at most one under nonanticipating additive noise bounded by ε/100.",
   "keywords": [
     "linear regression",
     "continual learning",
@@ -23,6 +23,16 @@
     "streaming lower bounds"
   ],
   "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25423204",
+      "scheme": "doi",
+      "relation": "isVersionOf"
+    },
+    {
+      "identifier": "10.5281/zenodo.25423205",
+      "scheme": "doi",
+      "relation": "isNewVersionOf"
+    },
     {
       "identifier": "https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression",
       "relation": "isSupplementedBy",
