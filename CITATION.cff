@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Please cite the manuscript using the authors and title below."
+title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
+authors:
+  - given-names: Peiwei
+    family-names: Wu
+    orcid: "https://orcid.org/0009-0008-3096-1669"
+  - given-names: Qian
+    family-names: Peng
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+    email: qianpeng@student.unimelb.edu.au
+contact:
+  - given-names: Qian
+    family-names: Peng
+    email: qianpeng@student.unimelb.edu.au
+version: "1.0.0"
+date-released: 2026-12-20
+repository-code: "https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression"

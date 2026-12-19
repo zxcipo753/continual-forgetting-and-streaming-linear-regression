@@ -1,0 +1,32 @@
+{
+  "title": "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "1.0.0",
+  "publication_date": "2026-12-20",
+  "creators": [
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    },
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
+  "description": "For normalized jointly realizable linear tasks, nearest-solution projection has worst-case expected last-iterate forgetting of order 1/k after k visits under uniform independent sampling, a uniform permutation prefix, or independent reshuffling. Repeating a fixed order of T tasks for n passes gives worst-case forgetting of order min{1, T min(T,q)/n} when at least one task kernel has dimension at most q. Real orthogonal projections attain the lower bound. For one-pass estimation of a uniform unit signal from fresh exact linear measurements with independent entries of bounded density and second moment, the sample horizon plus cumulative persistent bits divided by the squared dimension is at least a constant times the dimension times the logarithm of inverse accuracy. For Gaussian rows a finite-state construction matches the constant-budget sample lower bound above a sufficient vector storage threshold, even with nonanticipating noise bounded by one hundredth of the target error.",
+  "keywords": [
+    "linear regression",
+    "continual learning",
+    "products of projections",
+    "random reshuffling",
+    "streaming lower bounds"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    }
+  ]
+}

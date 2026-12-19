@@ -1,0 +1,1237 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression},pdfauthor={Peiwei Wu and Qian Peng}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}[lemma]{Proposition}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\mass}{\mathcal L}
+\newcommand{\arxivref}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\vol}{vol}
+\DeclareMathOperator{\RePart}{Re}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+\title{Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression}
+\author{Peiwei Wu \and Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Fitting a linear task exactly can destroy the fit to earlier tasks. For jointly
+realizable tasks with normalized operators and initial error, we determine the
+worst-case mean squared residual over all visits, evaluated at the last
+iterate of nearest-solution projection. Its expectation is $\Theta(1/k)$
+after $k\ge2$ visits under uniform independent sampling, a uniform permutation
+prefix, or independent reshuffling across epochs. In contrast, repeating a
+fixed order of $T$ tasks for $n$ passes gives worst-case forgetting
+$\Theta(\min\{1,T\min(T,d)/n\})$ in dimension $d$. The lower bound uses
+real projections whose rotating components return in phase at the prescribed
+pass. In a separate one-pass model with fresh exact Gaussian equations, we
+prove that recovering a uniform unit signal to error $\eps$ requires
+$N+d^{-2}\sum_{i<N}M_i=\Omega(d\log(1/\eps))$ and $N=\Omega(d)$, where
+$M_i$ counts persistent bits after sample $i$. A finite-state learner matches
+the resulting sample bound for constant budgets $M\ge C d\log(d/\eps)$,
+even with additive noise bounded by $\eps/100$.
+\end{abstract}
+
+\section{Introduction}
+
+Consider two ways to limit what a learner retains. In the first, we specify
+the update: replace the iterate by the nearest point satisfying the current
+task. Only the iterate survives, but its coordinates are exact reals. We ask
+how much the order of visits affects the fit to past data. In the second, we
+allow any update but limit the number of bits that survive each observation.
+Here each equation is fresh, and the goal is to estimate the signal. A bound
+for one experiment need not imply a bound for the other.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Schedule for nearest-solution fitting & Worst-case last-iterate forgetting \\
+\midrule
+Uniform independent visits & $\Theta(1/k)$ in expectation \\
+Uniform permutation prefix, $k\le T$ & $\Theta(1/k)$ in expectation \\
+Independent reshuffling, including prefixes & $\Theta(1/k)$ in expectation \\
+Fixed cycle, $k=nT$ & $\Theta(\min\{1,T\min(T,d)/n\})$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The table uses $d,T\ge2$, $k\ge2$, and the normalization in
+Section~\ref{sec:model}. Each supremum is taken at the stated horizon. In
+particular, $k$ counts visits, not passes. At $d\ge T$ and $n=T^2$ the
+cyclic worst case stays bounded away from zero, whereas reshuffling gives
+expected forgetting of order $T^{-3}$.
+
+\paragraph{Why the order matters.}
+Deleting a single visit changes the terminal squared norm by a squared
+displacement and a signed inner product. Running the adjoints in reverse
+bounds the sum of these inner products by the energy lost along the forward
+path. This proves Theorem~\ref{thm:exchange} for exchangeable lists. The
+concatenation of fresh permutations is generally not exchangeable. We instead
+compare the mean displacement of a whole epoch with its mean loss of energy,
+then delete entire epochs (Theorem~\ref{thm:shuffle}). For a fixed cycle,
+Theorem~\ref{thm:cycle} replaces $d$ in the table by $q$ if even one task has
+kernel dimension at most $q$. The matching construction measures a single
+direction shared by many rotating subspaces. Separate measurements on each
+subspace would miss the effect of their phases aligning.
+
+\paragraph{Why count bit-time?}
+A large state at a few indices need not compensate for small states elsewhere.
+We propagate the probability of success backwards over blocks, using several
+possible placements of the block boundaries. Averaging their memory costs
+gives a bound in terms of the sum of the budgets, called bit-time here.
+For a constant budget $M$, Theorems~\ref{thm:bits} and~\ref{thm:upper} give
+the Gaussian sample complexity at success probability $2/3$ as
+\[
+ \Theta\!\left(d\left[1+\frac{\log(1/\eps)}{1+M/d^2}\right]\right)
+ \qquad\text{if } M\ge C d\log(d/\eps).
+\]
+The lower bound does not need this restriction on $M$. The upper bound counts
+the storage for the rounded observations as well as the estimate. Throughout,
+logarithms are natural unless a base is indicated.
+
+\subsection{Relation to prior work}
+
+\paragraph{Projection methods and random order.}
+The update is block Kaczmarz; see Elfving~\cite{elfving} and the randomized
+analyses of Strohmer and Vershynin~\cite{sv} and Needell and Tropp~\cite{nt}.
+Our criterion is a residual, not distance to a solution controlled by a
+condition number. Evron et al.~\cite{evron22,evron} developed the continual
+regression formulation and its connection to last-iterate stochastic gradient
+descent (SGD). We use twice the training loss in \cite[Definitions 1--3 and
+Scheme 2]{evron}. Derezi\'nski and Dong~\cite{ddgreedy,dd} obtained the
+optimal independent-sampling rate for randomized Kaczmarz, and Schliserman
+and Koren~\cite[Section 4]{sk} proved the quadratic rate for a wider range
+of stepsizes. Both analyses use deletion. Zhong and Zhou~\cite{zz} study
+smooth losses with and without replacement in one pass and note that the
+quadratic argument adapts to sampling without replacement. Here the signed
+estimate is pathwise; exchangeability enters only when converting it to a
+last-step bound. We treat repeated independent reshuffling separately.
+
+\paragraph{Cyclic order.}
+Evron et al.~\cite[Theorems 10--11 and Appendix C]{evron22} analyzed two
+tasks and gave a trace bound involving the smallest kernel dimension for
+general cycles. Swartworth et al.~\cite{cyclic} proved the dimension-free
+$O(T^2/n)$ upper bound using numerical ranges of products of projections.
+They asked in Section 5 whether $O(T/n)$ is possible. We give a direct
+two-vector proof of the dimension-free estimate and combine it with the trace
+argument. The substantive lower-bound issue is to attain both dependences
+jointly with real projections. Section~\ref{sec:construction} does so, ruling
+out a uniform $O(T/n)$ bound when dimension and task rank are unrestricted.
+
+\paragraph{Finite memory.}
+For earlier information constraints and noisy regression see
+Shamir~\cite{shamir} and Steinhardt and Duchi~\cite{sd}. Sharan, Sidford
+and Valiant~\cite[Theorem 1]{ssv} study Gaussian rows, independent uniform
+noise of radius $2^{-d/5}$, and $\eps=d^{-r}$. They obtain
+$\Omega(d\log r)$ samples with at most $d^2/4$ bits in their stated range of
+$r$. Their separate condition-number conjecture is not the isotropic
+precision problem. OpenAI~\cite[Theorem 1.2]{oai} already proved the
+$\Omega_A(d\log(1/\eps))$ bound for fixed $M\le A d^2$ in the noiseless
+Gaussian spherical model, with angular error and terminal-state readout.
+We adapt its backward local-mass argument, including the projection moments
+and the use of a common projected support. Our dyadic collision proof handles
+independent non-Gaussian entries. Staggering the cuts gives a variable-budget
+inequality, and the terminal argument permits use of the last uncompressed
+pair. We also give a matching finite-state construction above the stated
+storage threshold.
+
+\paragraph{Other observation models.}
+The common experiment used for comparing decisions and the control of a
+signed term by a nonnegative quantity have analogues in the authors' work on
+bandit convex optimization~\cite{pw,wp}. Bandit feedback consists of loss
+observations at chosen points; see Bubeck, Eldan and Lee~\cite{bel},
+Rajaraman and Han~\cite{rh}, and Bakhtiari et al.~\cite{bjlr}. Here the
+learner cannot choose the next row, and a noiseless scalar label need not have
+finite information about the signal. Nor do we count parallel optimization
+iterations as in Jambulapati, Sidford and Tian~\cite{jst}, or first-order
+queries for sampling as in Zhou and Suzuki~\cite{zs}. The reduction in
+Section~\ref{sec:stream} uses a fresh sample at each query.
+
+\section{Exchangeable visits}\label{sec:model}
+
+Let $X_i$ be real matrices with $d$ columns, $\|X_i\|_{\op}\le1$, and
+$y_i=X_i w_*$ for $1\le i\le T$. Take $w_*$ to be the common solution of
+minimum Euclidean norm and $w_0=0$. The nearest exact solution for task $i$
+is obtained by
+\[
+ w^+=w-X_i^\dagger(X_iw-y_i),\qquad
+ x^+=P_i x,\qquad x=w-w_*,\quad H_i=X_i^\dagger X_i,\quad P_i=I-H_i .
+\]
+Here $X_i^\dagger$ is the Moore--Penrose inverse. The correction is in the
+row space, perpendicular to all differences of exact solutions, and $P_i$
+projects orthogonally onto $\ker X_i$. For a schedule $i_1,\ldots,i_k$ set
+\begin{equation}\label{eq:risk}
+ F_k=\frac1k\sum_{j=1}^k\|X_{i_j}x_k\|^2,\qquad
+ G_k=\frac1k\sum_{j=1}^k x_k^* H_{i_j}x_k .
+\end{equation}
+Each visit contributes once, even if its task recurs. The residual was zero
+at the visit, so $F_k$ measures forgetting. Since $X_i=X_iH_i$, we have
+$F_k\le G_k$, with equality for orthonormal constraint rows. Operator norms
+bounded by $R$ instead give $F_k\le R^2 G_k$. For worst-case statements we
+require $\|x_0\|\le1$.
+
+The upper estimates for $G_k$ also apply to $0\preceq H_i\preceq I$ and
+$P_i=I-H_i$, a unit gradient step on the realizable quadratic $x^*H_i x/2$.
+In this extension $G_k$ is terminal risk, not necessarily an increase in loss.
+A star denotes transpose or conjugate transpose. For a single list we write
+$H_j,P_j$ for the operators at position $j$ and put
+\[
+ x_0=x,\quad x_j=P_jx_{j-1},\quad A=P_k\cdots P_1,\quad y=Ax,
+ \qquad D_A(x)=\|x\|^2-\|Ax\|^2 .
+\]
+Since $H_j^2\preceq H_j\preceq 2H_j-H_j^2$, telescoping gives
+\begin{equation}\label{eq:energy}
+ \sum_j\|H_j x_{j-1}\|^2\le\sum_j\|H_j^{1/2}x_{j-1}\|^2
+ \le\sum_j x_{j-1}^*(2H_j-H_j^2)x_{j-1}=D_A(x).
+\end{equation}
+The reverse list starts at $y$ and has product $A^*$. Expansion gives
+\begin{equation}\label{eq:reverse}
+ D_A(x)-D_{A^*}(Ax)=\|(I-A^*A)x\|^2.
+\end{equation}
+
+\begin{theorem}[Exchangeable deletion]\label{thm:exchange}
+Suppose $k\ge1$ and the joint law of the list is invariant under all
+permutations of its positions. For fixed initial error $x$,
+\begin{align}
+ k\E\bigl(\|x_{k-1}\|^2-\|x_k\|^2\bigr)&\le 3\E D_A(x),\label{eq:last}\\
+ k\E G_k &\le (1+\sqrt3)^2\E D_A(x)\le 8\E D_A(x).\label{eq:seen}
+\end{align}
+These estimates include independent identically distributed visits and a
+uniform permutation prefix of length $k\le T$.
+\end{theorem}
+
+\begin{proof}
+Let $y^{(-j)}$ denote the output with position $j$ omitted. For the suffix
+$B_j=P_k\cdots P_{j+1}$, with $B_k=I$, we have
+\[
+ \delta_j=y^{(-j)}-y=B_j H_jx_{j-1},\qquad
+ \sum_j\|\delta_j\|^2\le D_A(x)
+\]
+by contraction and \eqref{eq:energy}. Bounding $\|\sum_j\delta_j\|$ by a
+sum of norms would lose a factor. Instead, $B_j^*y$ is precisely the iterate
+just before step $j$ in the reverse list. Thus
+\begin{align*}
+ \left|\left\langle y,\sum_j\delta_j\right\rangle\right|
+ &=\left|\sum_j\langle H_j^{1/2} B_j^*y,H_j^{1/2}x_{j-1}\rangle\right|\\
+ &\le \sqrt{D_{A^*}(y)D_A(x)}\le D_A(x)
+\end{align*}
+by Cauchy--Schwarz and \eqref{eq:energy}--\eqref{eq:reverse}. Consequently
+\[
+ \sum_j(\|y^{(-j)}\|^2-\|y\|^2)
+ =2\RePart\left\langle y,\sum_j\delta_j\right\rangle+\sum_j\|\delta_j\|^2
+ \le3D_A(x).
+\]
+Each deleted list has the law of the first $k-1$ visits, proving
+\eqref{eq:last}. Moving the removed task to the end also preserves the joint
+law. In particular,
+\[
+ \E\sum_j\|H_j^{1/2}y^{(-j)}\|^2
+ =k\E\|H_k^{1/2}x_{k-1}\|^2\le3\E D_A(x).
+\]
+Use $H_j^{1/2}y=H_j^{1/2}y^{(-j)}-H_j^{1/2}\delta_j$ and the triangle
+inequality in the direct sum of the $k$ vector-valued $L^2$ spaces. This gives
+$\sqrt{k\E G_k}\le(\sqrt3+1)\sqrt{\E D_A(x)}$, as desired.
+\end{proof}
+
+The result also holds conditionally on an independent starting point. For
+i.i.d. visits, applying \eqref{eq:last} to $k+1$ steps bounds the expected
+risk $\E x_k^*H_{k+1}x_k$ on a fresh task by $3\|x\|^2/(k+1)$. This
+interpretation of the next draw does not apply to permutation sampling.
+
+\section{Independent reshuffling}
+
+\begin{theorem}[Fresh permutations]\label{thm:shuffle}
+In every epoch take an independent uniform permutation of the same $T\ge1$
+tasks. From fixed error $x$, for $n\ge1$ full epochs and for every $k\ge1$
+respectively,
+\[
+ \E G_{nT}\le\frac{1784}{nT}\|x\|^2,\qquad
+ \E G_k\le\frac{114176}{k}\|x\|^2 .
+\]
+The second bound includes a partial final epoch.
+\end{theorem}
+
+The schedule is supplied as input. The learner does not keep the old tasks
+to generate new permutations. To work at the epoch scale, let $A$ denote a
+single random epoch product and set
+\[
+ S=\sum_{i=1}^T H_i,\qquad Q=S(I+S)^{-1},\qquad
+ D=I-\E A^*A,\qquad C=I-\E A .
+\]
+Here $H_i$ again denotes the operator of task $i$. Reversal preserves the
+uniform law and replaces $A$ by $A^*$, so $C$ is self-adjoint.
+
+\begin{lemma}[Energy of one epoch]\label{lem:epoch}
+For these operators,
+\begin{equation}\label{eq:operators}
+ Q\preceq14D,\qquad 0\preceq C\preceq4Q\preceq56D.
+\end{equation}
+If $x_s$ is the iterate after the first $s$ positions of this epoch, then
+\begin{equation}\label{eq:prefix}
+ \E x_T^*Sx_T\le8x^*Dx,\qquad
+ \E x_s^*Sx_s\le32x^*Sx\quad(0\le s\le T).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For any fixed list with product $B$ and sum $S_{\rm list}$, the identity
+$2\RePart\langle x,(I-B)x\rangle=D_B(x)+\|(I-B)x\|^2$ and the sum of
+the step displacements give
+\begin{equation}\label{eq:list}
+ \tfrac12 D_B(x)\le\RePart\langle x,(I-B)x\rangle
+ \le\sqrt{(x^*S_{\rm list}x)D_B(x)} .
+\end{equation}
+Indeed, pair $x$ with each $H_{i_t}x_{t-1}$ and use Cauchy--Schwarz with
+\eqref{eq:energy}. Thus $D_B(x)\le4x^*S_{\rm list}x$. For a full epoch
+the middle term is at most both $2x^*Sx$ and $2\|x\|^2$. Averaging gives
+$0\preceq C\preceq 2I$ and $C\preceq2S$. For any split $x=u+v$,
+\[
+ x^*Cx\le 2u^*Cu+2v^*Cv\le4(\|u\|^2+v^*Sv).
+\]
+Taking $v=(I+S)^{-1}x$ gives $C\preceq4Q$.
+
+For the other comparison define
+\[
+ a_t=\E(\|x_{t-1}\|^2-\|x_t\|^2),\quad
+ b_s=\sum_{t=1}^s a_t,\quad b=b_T=x^*Dx,\quad z_s=\E x_s.
+\]
+At a prefix of length $s$ the expected total risk on seen tasks is at most
+$8b_s$ by \eqref{eq:seen}. Conditional on the prefix, the next task is
+uniform among the unseen tasks. Its expected risk before the update is at
+most $a_{s+1}$ after averaging over prefixes, by \eqref{eq:energy}. Hence
+\begin{equation}\label{eq:unseen}
+ \E x_s^*Sx_s\le8b_s+(T-s)a_{s+1}\quad(s<T),\qquad
+ \E x_T^*Sx_T\le8b.
+\end{equation}
+Summing and using convexity yields
+$T^{-1}\sum_{t=1}^T z_{t-1}^*S z_{t-1}\le9b$. For deterministic $v$,
+marginal uniformity of $i_t$ gives
+\[
+ |\langle v,z_{t-1}-z_t\rangle|
+ =|\E\langle H_{i_t}^{1/2}v,H_{i_t}^{1/2}x_{t-1}\rangle|
+ \le\sqrt{(v^*Sv/T)a_t}.
+\]
+This does not assert independence of $i_t$ and $x_{t-1}$. Telescope
+$z_s^*Qz_s$, dropping the negative squared increments in each decrease.
+Use $v=Qz_{t-1}$, $Q\preceq S$ and $QSQ\preceq S$ to obtain
+\[
+ x^*Qx\le z_T^*Qz_T+2\sum_{t=1}^T\sqrt{(z_{t-1}^*S z_{t-1}/T)a_t}
+ \le8b+2\sqrt{9b\cdot b}=14b.
+\]
+No inverse of $S$ is needed. Finally \eqref{eq:list} and marginal uniformity
+give $b_s\le4(s/T)x^*Sx$. By \eqref{eq:last}, $(s+1)a_{s+1}\le3b_{s+1}$.
+For $s<T$, the coefficient of $x^*Sx$ in \eqref{eq:unseen} is therefore at
+most $32s/T+12(T-s)/T\le32$. At $s=T$ use $8b\le32x^*Sx$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:shuffle}]
+Let $A_1,\ldots,A_n$ be independent copies of $A$ and $u_j=A_ju_{j-1}$,
+$u_0=x$. Let $r_j$ be the sum of the differences between each single-epoch
+deletion output and $u_j$ for the first $j$ epochs. Then
+\[
+ r_0=0,\qquad r_j=A_j r_{j-1}+(I-A_j)u_{j-1}.
+\]
+An epoch product need not be self-adjoint. Conditional on the past, set
+$r=r_{j-1}$, $u=u_{j-1}$, $v=r-u$ and $K=56$. Expanding $u+Av$ yields
+\begin{align*}
+ \E\|Ar+(I-A)u\|^2-\|r\|^2
+ &=-v^*Dv-2\RePart\langle u,Cv\rangle\\
+ &\le-v^*Dv+2K\sqrt{(u^*Du)(v^*Dv)}\le K^2u^*Du,
+\end{align*}
+where \eqref{eq:operators} bounds the cross term. The expected decreases of
+$\|u_j\|^2$ telescope, so $\E\|r_n\|^2\le K^2\|x\|^2$. For the individual
+deletion differences $\Delta_j$ at epoch $n$, suffix contraction and
+$\E(I-A)^*(I-A)=2C-D$ give
+\[
+ \sum_j\E\|\Delta_j\|^2\le\sum_j\E\|(I-A_j)u_{j-1}\|^2
+ \le(2K-1)\|x\|^2.
+\]
+Exchangeability of the epochs and the squared-norm expansion now give
+\begin{align*}
+ n\E(\|u_{n-1}\|^2-\|u_n\|^2)
+ &=2\RePart\E\langle u_n,r_n\rangle+\sum_j\E\|\Delta_j\|^2\\
+ &\le(4K-1)\|x\|^2=223\|x\|^2.
+\end{align*}
+Condition on $u_{n-1}$ and use \eqref{eq:prefix} for the final epoch. Then
+$\E u_n^*Su_n\le 8\cdot223\|x\|^2/n$, proving the first claim since
+$G_{nT}=u_n^*Su_n/T$. At $k=nT+s$, $0\le s<T$, $n\ge1$, each task
+occurs at most $n+1$ times. Apply the prefix bound conditionally on $u_n$:
+\[
+ k\E G_k\le (n+1)32\E u_n^*Su_n
+ \le 64\cdot1784\|x\|^2=114176\|x\|^2.
+\]
+If $n=0$, use Theorem~\ref{thm:exchange}.
+\end{proof}
+
+\begin{proposition}[Sharpness for random order]\label{prop:lines}
+For each $T,d\ge2$ and $k\ge2$, the supremum of $\E F_k$ over normalized
+instances is at least $1/(24k)$ under uniform i.i.d. visits or independent
+reshuffling, and also for a uniform permutation prefix when $k\le T$.
+\end{proposition}
+
+\begin{proof}
+In a plane take two lines making an angle $\theta$ with $\sin^2\theta=1/(2k)$.
+Use unit normal rows of the two types, with multiplicities $\lfloor T/2\rfloor$
+and $\lceil T/2\rceil$, zero on extra coordinates. Start with a unit error
+on the first line by taking $w_*=-x_0$. The squared norm loses a factor no
+worse than $1-1/(2k)$ at each step and hence ends at least $1/2$. Every
+visit of type opposite to the last contributes at least $1/(4k)$ to the
+terminal squared residual before averaging.
+
+For i.i.d. sampling each earlier position has probability at least $4/9$ of
+being opposite to the last. For a permutation prefix this probability is
+multiplied by $T/(T-1)$. The expected opposite fraction is thus at least
+$2/9$. After $n\ge1$ complete reshuffled epochs it is deterministically at
+least $n\lfloor T/2\rfloor/k\ge1/6$, even with a partial final epoch.
+\end{proof}
+
+\section{Fixed order and the dimension cutoff}
+
+Repeat one order of the $T$ labeled tasks. Since the task matrices are
+arbitrary, we may number them in this order. For integers $1\le q\le d$ let
+$\mathcal F_k(T,d,q)$ be the supremum of $F_k$ over the normalized instances
+of Section~\ref{sec:model} satisfying $\min_i\dim\ker X_i\le q$.
+
+\begin{theorem}[Cyclic forgetting]\label{thm:cycle}
+For integers $T,d\ge2$, $1\le q\le d$ and $n\ge1$,
+\begin{equation}\label{eq:cycle}
+ \frac{1}{6\cdot1024^2}\min\!\left\{1,\frac{T\min(T,q)}n\right\}
+ \le\mathcal F_{nT}(T,d,q)\le
+ \min\!\left\{1,\frac{2T\min(T,q)}n\right\} .
+\end{equation}
+The lower examples have every kernel of dimension at most $q$. At
+$k=nT+s$, $0\le s<T$, the same bounds hold with the left side divided by
+eight and the right side multiplied by two.
+\end{theorem}
+
+Setting $q=d$ removes the restriction. Thus for $k\ge T$ the unrestricted
+law in visits is $\Theta(\min\{1,T^2\min(T,d)/k\})$. If one kernel has
+dimension zero, a full cycle eliminates all error. With $T=1$ or $d=1$
+exact fitting gives zero forgetting: in one dimension a nonzero row fixes
+the common solution, and all other rows either agree or vanish.
+
+\subsection{Two estimates for a single sweep}
+
+Set $A=P_T\cdots P_1$ and $S=\sum_{i=1}^T H_i$. The next two estimates also
+hold for the quadratic steps $0\preceq H_i\preceq I$.
+
+\begin{lemma}\label{lem:two}
+For all $v,w$,
+\begin{align}
+ v^*Sv/T &\le T D_A(v),\label{eq:single}\\
+ |\langle(I-A)v,w\rangle|&\le T\sqrt{D_A(v)D_{A^*}(w)}.\label{eq:pair}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+Start the sweep at $x_0=v$ and write $a_i=\|H_i^{1/2}x_{i-1}\|$.
+Because $v=x_{i-1}+\sum_{j<i} H_jx_{j-1}$, we have
+$\|H_i^{1/2}v\|\le\sum_{j\le i}a_j\le\sqrt{T D_A(v)}$ by
+\eqref{eq:energy}. Squaring and averaging proves \eqref{eq:single}.
+In the reverse sweep set $w_i=P_{i+1}\cdots P_T w$ and
+$b_i=\|H_i^{1/2}w_i\|$. Then $w=w_i+\sum_{j>i} H_j w_j$. In the pairing
+with $H_i x_{i-1}$ the first term costs at most $a_i b_i$ and each later
+term costs at most $a_i b_j$. Consequently
+\[
+ |\langle(I-A)v,w\rangle|\le\sum_i a_i\sum_{j\ge i} b_j
+ \le\left(\sum_i a_i\right)\left(\sum_j b_j\right)
+ \le T\sqrt{D_A(v)D_{A^*}(w)} .
+\]
+\end{proof}
+
+\begin{proof}[Upper bound in Theorem~\ref{thm:cycle}]
+For $m\ge1$, substitute $A^j v,(A^*)^{m-1-j}w$ into \eqref{eq:pair} for
+$0\le j<m$. Each left side equals $|\langle (I-A)A^{m-1}v,w\rangle|$,
+since $A$ commutes with $I-A$. Sum and use Cauchy--Schwarz. Both sums of
+defects telescope, so $m\|(I-A)A^{m-1}\|_{\op}\le T$. For $\|x\|\le1$,
+\begin{equation}\label{eq:cycdrop}
+ D_A(A^nx)\le2\|(I-A)A^n\|_{\op}\le\frac{2T}{n+1}.
+\end{equation}
+For a second estimate put $B=(I-A^*A)^{1/2}$. The norms
+$\|BA^j\|_{\op}$ are nonincreasing under right multiplication by $A$.
+For $n\ge2$, writing $\|\cdot\|_F$ for the Frobenius norm, we get
+\begin{align*}
+ (n-1)\|BA^n\|_{\op}^2
+ &\le\sum_{j=1}^{n-1}\|BA^j\|_F^2=\|A\|_F^2-\|A^n\|_F^2\\
+ &\le\rank A\le\min_i\rank P_i\le q .
+\end{align*}
+Thus $D_A(A^nx)=\|BA^nx\|^2\le2q/n$. Apply \eqref{eq:single} to
+$A^nx$, combine with \eqref{eq:cycdrop}, and use $F_{nT}\le G_{nT}\le1$
+(which also covers $n=1$). For general quadratic steps the rank argument
+gives $d$ in place of $q$.
+
+For $k=nT+s$, the last $nT$ visits are $n$ cycles of a shifted order starting
+from an error of norm at most one. The evaluation at time $k$ counts each
+task at most $n+1$ times instead of $n$, at a cost of at most two.
+\end{proof}
+
+\section{A cyclic lower bound by coherent return}\label{sec:construction}
+
+We construct a cycle in two parts. First a sequence of projections rotates
+several components with little attenuation. Then the cycle tilts one real
+direction, the sum of the components, out of their common starting subspace
+and back. The sum has small squared overlap with its initial direction on
+average but returns exactly after $n$ ideal rotations. This allows a large
+terminal error on the tilted tasks even though they occur in every pass.
+
+\subsection{Frames for the rotations}
+
+Use the parameters
+\[
+ L=\begin{cases}\lfloor T/3\rfloor,&T\ge12,\\0,&T<12,\end{cases}
+ \qquad R=\max\{1,\lfloor T/4\rfloor\},\qquad W=T-L-2R,
+\]
+\[
+ m=\max\{1,\min(\lfloor d/4\rfloor,\lfloor q/2\rfloor,
+                    1+\lfloor L/256\rfloor,n)\},\qquad
+ \alpha=\tfrac18\min\{1,\sqrt{Tm/n}\}.
+\]
+Then $R\ge T/8$, $W\ge0$, $W+1\ge T/6$ and
+\begin{equation}\label{eq:modes}
+ \min(T,q,n)/1024\le m\le n.
+\end{equation}
+Indeed $L\ge T/4$ for $T\ge12$, and $\lfloor d/4\rfloor\ge d/8$ for
+$d\ge4$. The outer maximum suffices for smaller parameters. We use
+$\mathbb C^p$ as a real Euclidean space with inner product
+$\RePart(z^*w)$. In particular a complex orthogonal projection is a real
+orthogonal projection on the underlying real space.
+
+For $m=1$ take a line $E$ in a real plane, project onto $E$ for $L$ steps,
+and take $U=J=I$ on $E$. For $m\ge2$ use orthogonal complex planes with
+orthonormal bases $e_j,f_j$, $0\le j<m$, requiring $4m\le d$ real
+coordinates. In this case $L\ge256$. Define
+\begin{align*}
+ \theta&=2\pi/L,\qquad \phi_j=\theta j/n,\qquad
+ s_j=\frac{\sin\phi_j}{\sin\phi_j+\sin(\theta-\phi_j)},\\
+ b_j(\ell)&=\sqrt{1-s_j}\,e_j+\sqrt{s_j}\,e^{\mathrm i\ell\theta} f_j .
+\end{align*}
+Let $E$ be the complex span of the $b_j(0)$. For $\ell=1,\ldots,L$
+project onto the complex span of the $b_j(\ell)$. The last span is $E$.
+Each mode uses the root-of-unity geometry of the projection products in
+\cite[Section 2]{cyclic}: the overlap lies on a chord between adjacent
+$L$th roots of unity. The scalar acquired in each moving basis direction is
+\[
+ z_j=b_j(\ell)^*b_j(\ell-1)=1-s_j+s_j e^{-\mathrm i\theta}
+ =\frac{\cos(\theta/2)}{\cos(\theta/2-\phi_j)}e^{-\mathrm i\phi_j}.
+\]
+In fact $e^{\mathrm i\phi_j}z_j$ is real positive by the choice of $s_j$,
+and $\RePart(e^{\mathrm i\theta/2}z_j)=\cos(\theta/2)$. The rotation part
+on $E$ is $JU$ with $J_{jj}=|z_j|^L$ and $U_{jj}=e^{-2\pi\mathrm i j/n}$.
+The derivative bound for cosine on $[-\theta/2,\theta/2]$ gives
+$1-|z_j|\le\phi_j\tan(\theta/2)\le4\phi_j/L$, using convexity of tangent
+on $[0,\pi/4]$. Since $1-|z_j|^L\le L(1-|z_j|)$,
+\begin{equation}\label{eq:rotation}
+ n\|I-J\|_{\op}\le 8\pi(m-1)/L\le1/8 .
+\end{equation}
+For one mode we use $n\|I-J\|_{\op}=0$ directly, including when $L=0$.
+
+\subsection{Tilting one real direction}
+
+Let $u=m^{-1/2}\sum_{j=0}^{m-1} b_j(0)$ if $m>1$, or a unit vector on
+$E$ otherwise. Choose a real unit vector $f\perp E$ in the working space.
+With orthogonality now taken over the reals, put
+\[
+ E(\beta)=(E\cap u^\perp)\oplus\R(\cos\beta\,u+\sin\beta\,f).
+\]
+Project successively at angles $\alpha/R,2\alpha/R,\ldots,\alpha$,
+repeat $\alpha$ for $W$ additional projections, and return at angles
+$(R-1)\alpha/R,\ldots,0$. These $2R+W$ tasks complete the cycle. The
+fixed directions in $E\cap u^\perp$ are unchanged and the moving unit
+direction acquires a cosine at each nonzero increment. Thus, writing
+$\Pi_u$ for the \emph{real rank-one} projection onto $\R u$, we have
+\begin{equation}\label{eq:excursion}
+ A|_E=(I-\delta\Pi_u)JU,\qquad
+ \delta=1-\cos^{2R}(\alpha/R)\le\alpha^2/R\le m/(8n).
+\end{equation}
+The first inequality follows from $1-(1-\sin^2 t)^R\le R\sin^2 t$.
+All the subspaces are embedded with zero extra coordinates in $\R^d$;
+their real dimensions are $1$ or $2m\le q$. For each task choose as rows
+an orthonormal basis of the orthogonal complement of its subspace. The
+residual squared is then exactly the squared distance to that subspace.
+
+\subsection{Return at the prescribed horizon}
+
+\begin{proof}[Lower bound in Theorem~\ref{thm:cycle}]
+For $0\preceq M\preceq I$ and vectors $v,w$ we use
+\begin{equation}\label{eq:damping}
+ \|Mv-w\|^2\le\|v-w\|^2+\langle w,(I-M)w\rangle .
+\end{equation}
+In a direction of eigenvalue $p$, write the difference as
+$p(v-w)+(1-p)(-w)$ and apply convexity of the squared norm, then sum.
+Compare $A^tu$ and $U^tu$ by applying the common isometry $U$ to the
+previous pair, then applying \eqref{eq:damping} first to $J$ and then to
+$I-\delta\Pi_u$, both times against $U^tu$. Summing gives
+\begin{align*}
+ \|A^nu-U^nu\|^2
+ &\le n\|I-J\|_{\op}+\delta\sum_{t=1}^n
+                |\langle u,U^tu\rangle_{\R}|^2\\
+ &\le\tfrac18+\delta\frac nm\le\tfrac14 .
+\end{align*}
+Indeed the real part is bounded in magnitude by the complex modulus, and
+\[
+ \sum_{t=1}^n\left|\frac1m\sum_{j=0}^{m-1}e^{-2\pi\mathrm i jt/n}\right|^2
+ =\frac{n}{m}
+\]
+by orthogonality of the distinct frequencies modulo $n$. For $m=1$ the sum
+is $n$. Since $U^n=I$, we get $\langle u,A^nu\rangle_{\R}\ge1/2$.
+For $v\in E$, the squared distance to $E(\alpha)$ is
+$\sin^2\alpha\,|\langle u,v\rangle_{\R}|^2$. Count only the $W+1$ tasks
+at the largest angle. Using $\sin\alpha\ge\alpha/2$ gives
+\[
+ F_{nT}\ge\frac{W+1}{T}\frac{\sin^2\alpha}{4}
+ \ge\frac{\alpha^2}{96}=\frac1{6144}\min\{1,Tm/n\} .
+\]
+By \eqref{eq:modes}, $\min\{1,Tm/n\}\ge
+\min\{1,T\min(T,q)/n\}/1024$, also when $n<\min(T,q)$. This is the
+claimed constant. Use $w_0=0$ and labels generated by $-u$. Removing the
+component of this solution in the common kernel does not change the labels,
+iterates or residuals and cannot increase its norm.
+
+For $0<s<T$ start with the last $s$ tasks of the constructed cycle followed
+by $n$ complete cycles. This is a prefix of a repeated shifted order. Each
+projection restricted to the preceding subspace maps it bijectively onto the
+next. On a rotation step its least singular value is $\min_j|z_j|$; on a
+moving tilt it is $\cos(\alpha/R)$; on a repeated frame it is one.
+The last $s$ maps composed between their frames therefore have least singular
+value at least
+\[
+ (\min_j |z_j|^L)(1-\delta)\ge (7/8)^2>1/2
+\]
+by \eqref{eq:rotation} and \eqref{eq:excursion}, with first factor one in
+the single-mode case. Omitting factors from this product of minima cannot
+decrease it. Take as initial error half the preimage of $u$ in the preceding
+frame. This has norm at most one and gives $u/2$ before the $n$ complete
+cycles. The same label argument applies. The loss from those cycles is
+scaled by $1/4$ and their weight is $nT/k\ge1/2$.
+\end{proof}
+
+In $d=2$ the cyclic law is $\Theta(\min\{1,T/n\})$. The many-mode example
+uses tasks of growing rank. Replacing each by a sequence of single equations
+would change both the number of tasks and their evaluation weights. Also, a
+single permutation chosen at random and reused is not covered by the
+independence argument of Theorem~\ref{thm:shuffle}, and the cyclic lower
+bound does not average over a random choice of order.
+
+\section{One-pass regression with finite memory}\label{sec:stream}
+
+We now change experiments. Let $d\ge32$ and $0<\eps\le1/10$. Draw $s$
+uniformly on the unit sphere $S^{d-1}\subset\R^d$, with law $\sigma$.
+At index $i$ the learner reads the fresh pair $(a_i,\langle a_i,s\rangle)$.
+The rows are independent of $s$ and each other. They may be standard
+Gaussian. More generally, we assume independent real entries, each with
+Lebesgue density bounded by $K$ and second moment at most $K^2$, where
+$K\ge1$. The entries need not have the same distribution.
+
+Fix a deterministic integer horizon $N\ge0$ and nonnegative finite budgets
+$M_i$ for $1\le i<N$. Between observations $i$ and $i+1$ there are at most
+$2^{M_i}$ live states. The time index is free. The public seed and initial
+state are jointly independent of the signal and rows. Conditional on the
+seed, the learner may use the state, current pair and fresh independent
+randomness in a transition, with unrestricted computation. It may stop at
+any time $0\le\tau\le N$; the output $\widehat s\in\R^d$ can use the current
+pair uncompressed when $\tau>0$. At time zero no data are available. There
+is no other persistent storage. We assume jointly measurable rules with
+Borel transition, stopping and output kernels. The rules may depend on the
+model parameters but not on the unknown signal.
+
+\begin{theorem}[Bit-time lower bound]\label{thm:bits}
+If $\Prob\{\|\widehat s-s\|\le\eps\}\ge1/d$ under this experiment, then for
+some $c_K>0$ depending only on $K$,
+\begin{equation}\label{eq:bittime}
+ N>d/4,\qquad N+\frac1{d^2}\sum_{i=1}^{N-1} M_i\ge c_K d\log(1/\eps).
+\end{equation}
+In particular, for Gaussian rows and $M_i\le M$, success probability $2/3$
+requires
+\begin{equation}\label{eq:constant}
+ N=\Omega\!\left(d\left[1+\frac{\log(1/\eps)}{1+M/d^2}\right]\right)
+\end{equation}
+with an absolute implied constant.
+\end{theorem}
+
+A guarantee for every unit signal implies one under the uniform prior.
+Angular error at most $\eps$ for a unit output implies Euclidean error at
+most $\eps$. An exact-label learner can also simulate any prescribed
+independent additive noise by injecting it in each transition, with no
+additional persistent memory. Thus the lower bound transfers to this noisy
+experiment, and to guarantees uniform over bounded noise since zero noise is
+allowed. For example, for $M\le d^2/4$ and $\eps=d^{-r}$, $r\ge1$, it gives
+$\Omega(dr\log d)$, in particular in the precision range of \cite{ssv}.
+This is a necessary condition, not an assertion of feasibility at every
+memory budget.
+
+\paragraph{A stochastic oracle consequence.}
+For Gaussian $a$, set $u=a/\|a\|$ and
+$\ell_a(w)=\langle u,w-s\rangle^2/2$. Each loss is convex and 1-smooth.
+One exact pair simulates its value and gradient at one query, and symmetry
+gives $\E\ell_a(w)=\|w-s\|^2/(2d)$. Hence \eqref{eq:constant} applies
+to fresh-sample value and gradient queries with population excess loss target
+$\eps^2/(2d)$ and the same state and success requirements. It is not a
+lower bound for access to the exact population gradient.
+
+\subsection{Success from a state}
+
+The following argument builds on the backward method of \cite[Sections
+2--5]{oai}. Fix the public seed. A continuation $h(s)$ is the probability
+of eventual success \emph{starting from} a specified live state with the
+given signal, using independent future rows and fresh randomness. It is not
+a posterior probability conditional on having reached that state. Thus we
+can measure all continuations against the original prior, even for states
+that are rarely reached. Set
+\begin{equation}\label{eq:mass}
+ p=\lfloor(d-1)/8\rfloor,\qquad a=(d-1)/2,\qquad
+ \mass(h)=\sup_{z\in\R^d,\ r>0} r^{-a}\int_{B(z,r)}h(s)\,d\sigma(s).
+\end{equation}
+Here $a$ without an index is a scalar exponent and balls are closed. The
+proof uses moments of order $p$ to charge only the $p$th root of the number
+of destinations at a block boundary. A per-row bound on mutual information
+would be inappropriate for exact real labels.
+
+\section{Routing through a block of exact observations}\label{sec:route}
+
+\begin{lemma}[Local routing]\label{lem:route}
+Let $A$ consist of $b$ fresh rows with $1\le b\le p$. Let $J\ge1$ be finite,
+$0\le h_j\le1$ be measurable with $\mass(h_j)\le H$, and $g_j(A,As)$ be
+nonnegative measurable probabilities with sum at most one. For
+$h(s)=\sum_{j=1}^J h_j(s)\E_A g_j(A,As)$,
+\begin{equation}\label{eq:routing}
+ \mass(h)\le e^{C_K d} J^{1/p} H .
+\end{equation}
+The constant $C_K$ depends only on $K$ and may increase between estimates.
+\end{lemma}
+
+\begin{proof}
+Fix $B(z,r)$ and put $\mu_j=\mathbf 1_{B(z,r)}h_j\sigma$. Each such
+measure $\mu$ has mass at most $Hr^a$ and gives any ball of radius $t$
+mass at most $Ht^a$. We first bound the likelihood that several labels
+land in a common small cell, then count the cells in the projected ball.
+
+\paragraph{Inverse volumes.}
+Let $V$ be an affine $\ell$-plane, $0\le\ell\le p-2$, and $0<t\le r$.
+The orthogonal projection of $B(z,r)$ onto $V$ lies in an $\ell$-ball of
+radius $r$. A maximal $t$-separated set there is a $t$-net of size at most
+$(1+2r/t)^\ell$, by packing disjoint balls of radius $t/2$. Ambient balls
+of radius $2t$ about the net points cover the part of $B(z,r)$ at distance
+at most $t$ from $V$. Consequently
+\[
+ \mu\{s:\dist(s,V)\le t\}\le3^\ell 2^a H r^\ell t^{a-\ell}.
+\]
+Integrate against $bt^{-b-1}\,dt$ from zero to $r$ and use
+$r^{-b}\mu(\R^d)$ for the remaining integral. Since
+$a-\ell-b\ge a-2p+2>0$, this gives
+\[
+ \int\dist(s,V)^{-b}\,d\mu(s)\le e^{Cd}H r^{a-b}
+\]
+for an absolute $C$. In particular, these affine planes are null.
+
+For $p$ copies $s_1,\ldots,s_p$ form the $d\times(p-1)$ matrix
+$V_0=[s_2-s_1,\ldots,s_p-s_1]$. It has full column rank almost everywhere
+under $\mu^{\otimes p}$ by the preceding null-set statement. Gram--Schmidt
+expresses $\det(V_0^*V_0)^{1/2}$ as the product, for $i=2,\ldots,p$, of the
+distance from $s_i$ to the affine span of its predecessors. Integrating the
+last copy first and continuing backwards, with the mass bound for $s_1$,
+gives
+\begin{equation}\label{eq:volume}
+ \int\det(V_0^*V_0)^{-b/2}\,d\mu^{\otimes p}
+ \le e^{Cdp}H^p r^{ap-b(p-1)}.
+\end{equation}
+
+\paragraph{Label collisions.}
+Partition $\R^b$ into half-open dyadic cubes $c$ of side $\eta=2^{-m}$.
+Put $m_c(A)=\mu\{s:As\in c\}$. Expanding $\sum_c m_c(A)^p$ counts tuples
+whose labels all lie in one cell. This requires every entry of $AV_0$ to
+have absolute value at most $\eta$. By Cauchy--Binet one can select $p-1$
+rows of $V_0$ giving a square minor of absolute determinant at least
+\[
+ \frac{\det(V_0^*V_0)^{1/2}}{\sqrt{\binom{d}{p-1}}} .
+\]
+The selection depends only on the tuple, not on $A$. In a single design
+row, condition on the entries outside these coordinates. The remaining
+entries have joint density bounded by $K^{p-1}$. A linear change of variables
+bounds the conditional probability of the required box by
+\[
+ (2K\eta)^{p-1}\sqrt{\binom{d}{p-1}}\,\det(V_0^*V_0)^{-1/2} .
+\]
+Using independence of the $b$ rows, $\binom{d}{p-1}\le2^d$, $b\le p$ and
+\eqref{eq:volume}, we obtain
+\begin{equation}\label{eq:collision}
+ \E_A\sum_c m_c(A)^p\le e^{C_Kdp}\eta^{b(p-1)}H^p r^{ap-b(p-1)}.
+\end{equation}
+
+\paragraph{Cells in the common support.}
+Let $Z(A)$ count cubes whose closures meet $AB(z,r)$. This is a measurable
+upper bound on the number of occupied cells, since intersection of a fixed
+closed cube with the image of a compact ball is a closed condition on $A$.
+An enclosing coordinate box would lose a dimension factor. Instead, the
+union of the cubes lies in
+\[
+ Az+rA B_2^d+\eta\sqrt b\, B_2^b,
+\]
+where $B_2^j$ is the Euclidean unit ball in $\R^j$. Concatenating two vectors
+of norm at most one places this sum inside the translate of the image of
+$\sqrt2 B_2^{d+b}$ under $[rA,\eta\sqrt b\,I_b]$. By the ellipsoid volume
+formula and Hadamard's inequality,
+\begin{align*}
+ \eta^b Z(A)
+ &\le 2^{b/2}\vol(B_2^b)\sqrt{\det(r^2AA^*+b\eta^2 I_b)}\\
+ &\le (C/\sqrt b)^b\prod_{i=1}^b(r\|a_i\|+\sqrt b\,\eta).
+\end{align*}
+Here $\vol(B_2^b)\le(2\pi e/b)^{b/2}$ follows by integrating
+$e^{-b\|x\|^2/2}$ on the ball and comparing with its full integral.
+Since $\E\|a_i\|\le K\sqrt d$, independence and $b\log(d/b)\le d/e$
+give, for $\eta\le r$,
+\begin{equation}\label{eq:count}
+ \E Z(A)\le e^{C_Kd}(r/\eta)^b.
+\end{equation}
+
+\paragraph{Cancellation and passage to exact labels.}
+First let routing depend only on $A$ and the cell $c$. Write $m_{j,c}$ for
+the masses corresponding to $\mu_j$. The sum $\sum_jg_j(A,c)m_{j,c}(A)$ is
+at most $\max_j m_{j,c}(A)$ on each cell. H\"older's inequality on the
+product of the design law and cell counting measure, followed by
+\eqref{eq:collision} and \eqref{eq:count}, gives
+\begin{align*}
+ \int_{B(z,r)} h\,d\sigma
+ &\le (\E Z)^{1-1/p}\left(\sum_{j=1}^J\E\sum_c m_{j,c}^p\right)^{1/p}\\
+ &\le e^{C_K d} J^{1/p} H
+ (r/\eta)^{b(1-1/p)}\eta^{b(1-1/p)}r^{a-b(1-1/p)}\\
+ &=e^{C_K d} J^{1/p}H r^a .
+\end{align*}
+In particular there is no residual dependence on the mesh.
+
+For arbitrary routes take their conditional expectations given $A$ and the
+dyadic label cell under the \emph{single} reference law of $(A,As)$ for
+$s\sim\sigma$ independent of $A$. For each design these are just the cell
+averages under the pushforward of $\sigma$; set them to zero on cells of zero
+mass. Nonnegativity and the subprobability constraint hold simultaneously.
+As $m\to\infty$ the increasing sigma fields generate the exact observation
+sigma field. The averages converge in $L^1$ by density of simple functions
+from the union of the fields and contractivity of conditional expectation.
+Since $\mu_j\le\sigma$ and $J$ is finite, the integrals on the fixed ball
+converge as well. This argument does not assume that rounding the learner's
+input preserves any decision. Taking the supremum proves \eqref{eq:routing}.
+\end{proof}
+
+\section{Terminal success and the cost of the cuts}
+
+\begin{lemma}[Terminal block]\label{lem:terminal}
+From any fixed state, allow an output rule to use an entire fresh block of
+at most $p$ raw pairs and independent randomness. Its success function $h$
+satisfies
+\begin{equation}\label{eq:terminal}
+ \mass(h)\le e^{Cd}\eps^{(d-p-1)/2}.
+\end{equation}
+This also holds with zero observations or if success additionally requires
+stopping at a specified time.
+\end{lemma}
+
+\begin{proof}
+An ambient ball of radius $r$ has probability at most $(2r)^{D-1}$ under
+the uniform measure on a unit sphere in $D\ge2$ dimensions. Indeed, center
+at a point of intersection and double the radius. For radius $t=2r\le1$,
+rotate this point to the north pole. The cap lies at height at least
+$1-t^2/2\ge1/2$, so its graph area is at most twice the volume of a
+$(D-1)$-ball of radius $t$. The sphere area is at least twice the unit
+$(D-1)$-ball volume, by projecting each hemisphere. For $t>1$ use mass one.
+
+Fix a design of rank $\ell\le p$. The labels determine the signal's
+projection onto the row space. Given that projection, rotational symmetry
+makes the remaining vector uniform on a sphere of radius $\rho$ in
+$D=d-\ell$ dimensions. Projecting any estimate onto that complement and
+applying the cap bound gives conditional success at most
+$(2\eps/\rho)^{D-1}$, also after averaging independent output randomness.
+For $\ell>0$, $\rho^2$ has the beta law with parameters $D/2,\ell/2$:
+normalize a standard Gaussian and divide the residual sum of squares by the
+total. The orthogonal sums have independent chi-square densities; changing
+variables to sum and ratio yields the stated law. Thus
+\[
+ \E\rho^{-(D-1)}=\frac{\mathrm B(1/2,\ell/2)}{\mathrm B(D/2,\ell/2)}
+ \le e^{Cd} .
+\]
+The numerator is at most $\pi$, and integration on $[1/4,3/4]$ bounds the
+denominator below by $e^{-Cd}$. For $\ell=0$ the moment is one. The total
+successful mass is therefore at most $e^{Cd}\eps^{d-p-1}$. Inside $B(z,r)$
+it is also at most $(2r)^{d-1}$ since $h\le1$. Taking the geometric mean
+proves \eqref{eq:terminal}. Intersecting success with a stopping event can
+only decrease this mass.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:bits}]
+Fix the public seed and $1\le t\le N$. Count only success with $\tau=t$.
+Partition the first $t$ samples into consecutive blocks of lengths at most
+$p$, with internal cut set $\mathcal C\subset\{1,\ldots,t-1\}$. For any
+fixed incoming state, a nonterminal block routes to its live states at the
+cut $i$ with subprobabilities depending on the block's design and labels.
+Early stops send no mass. There are at most $2^{M_i}$ destinations. Given
+the signal and a destination, a continuation uses independent fresh rows
+and randomness. Therefore its recursion from the incoming state is exactly
+that of Lemma~\ref{lem:route}; no posterior at a cut is used.
+
+Apply Lemma~\ref{lem:terminal} to the last block, then Lemma~\ref{lem:route}
+at each earlier block. Take $B(0,1)$ in \eqref{eq:mass} and average over the
+independent initialization. Conditional on the seed this gives
+\begin{equation}\label{eq:fixedcuts}
+ \Prob(\text{success},\tau=t)\le
+ \exp\!\left(C_K d(1+|\mathcal C|)+\frac{\log 2}{p}\sum_{i\in\mathcal C}M_i
+ -\frac{d-p-1}{2}\log(1/\eps)\right).
+\end{equation}
+For each residue modulo $p$ take all internal cuts in that residue class.
+Every such partition is valid, including its first and last blocks, and
+$|\mathcal C|\le1+t/p$. Each index $1\le i<t$ occurs in exactly one of the
+$p$ cut sets. The cheapest set thus has budget at most
+$p^{-1}\sum_{i=1}^{t-1}M_i$. This second factor $1/p$ converts boundary
+memory to bit-time. Use \eqref{eq:terminal} directly for $t=0$, sum over
+stopping times and remove the conditioning. Since $p\ge d/16$,
+\begin{equation}\label{eq:stop}
+ \Prob(\text{success})\le (N+1)\exp\!\left(
+ C_K(d+N)+\frac{\log2}{p^2}\sum_{i=1}^{N-1}M_i
+ -\frac{d-p-1}{2}\log(1/\eps)\right).
+\end{equation}
+
+It remains to handle constant accuracy without the unspecified exponential
+factor. Suppose $N\le d/4$ and grant access to all $N$ pre-generated rows
+and labels, which also covers stopping. For design rank $\ell\le d/4$, let
+$X,Y$ be independent chi-squares with $\ell,d-\ell$ degrees of freedom,
+respectively, taking $X=0$ for $\ell=0$. As before $\rho^2$ has the law of
+$Y/(X+Y)$, so
+\[
+ \Prob(\rho<1/2)\le\E e^{(X-3Y)/4}
+ =2^{\ell/2}(5/2)^{-(d-\ell)/2}\le e^{-d/4}.
+\]
+On $\rho\ge1/2$ the conditional cap probability is at most
+$(4\eps)^{d-\ell-1}$. Their sum is at most $e^{-d/4}+0.4^{3d/4-1}<1/d$
+for $d\ge32$ (multiply by $d$; both terms decrease from $d=32$).
+Consequently $d<4N$ for a successful learner. Take logarithms in
+\eqref{eq:stop} and absorb $d$, $\log d$ and $\log(N+1)$ into $O(N)$.
+Since $d-p-1\ge 7(d-1)/8$ and $p\ge d/16$, this proves \eqref{eq:bittime}.
+Using $\sum_{i=1}^{N-1}M_i\le NM$ and combining the two lower bounds on
+$N$ gives \eqref{eq:constant}.
+\end{proof}
+
+\section{Matching finite-state learners}\label{sec:upper}
+
+\begin{theorem}[Gaussian upper bound]\label{thm:upper}
+Let $d\ge32$, $0<\eps\le1/10$ and $M\ge C_0 d\log(d/\eps)$ for a
+sufficiently large absolute constant $C_0$. Let $a_i$ be independent standard
+Gaussian vectors in $\R^d$ and $y_i=\langle a_i,s\rangle+\xi_i$, where
+$\|s\|\le1$ and $|\xi_i|\le\eps/100$. The noise may depend on the current
+design row and the past, but must not reveal future rows or future private
+randomness. There is a one-pass learner using at most $M$ persistent bits
+and outputting from its state alone such that, for every such signal and
+noise process, $\Prob\{\|\widehat s-s\|\le\eps\}\ge2/3$ after at most
+\begin{equation}\label{eq:upper}
+ O\!\left(d\left[1+\frac{\log(1/\eps)}{1+M/d^2}\right]\right)
+\end{equation}
+examples. The implied constant is absolute.
+\end{theorem}
+
+We give two constructions. Both store a point of a fixed $\rho$-net of the
+unit ball, initially zero. A maximal $\rho$-separated set starting with zero
+has size at most $(1+2/\rho)^d$ by packing balls of radius $\rho/2$. After
+each update project onto the unit ball and round to a nearest net point,
+breaking ties in a fixed order. Projection cannot increase the distance to
+$s$, and rounding costs at most $\rho$ in norm. The stored object is an
+index, not a real vector. These nonuniform algorithms use the unrestricted
+within-transition computation of Section~\ref{sec:stream}.
+
+\subsection{One rounded vector}
+
+Choose $\rho=\eps/(100d)$. On observing $(a,y)$ with $\|a\|^2\ge d/2$,
+take the update
+\[
+ w^+=w+\frac{a(y-\langle a,w\rangle)}{\|a\|^2}
+\]
+before projection and rounding. Otherwise keep $w$. Write $v=s-w$ and
+$u=a/\|a\|$. On an update, the squared error before projection is
+$\|v\|^2-|u^*v|^2+\xi^2/\|a\|^2$ by orthogonality. The direction is
+uniform independently of the radius and the incoming state. Since
+$\|a\|^2$ has mean $d$ and variance $2d$, the update probability is at
+least $1-8/d\ge1/2$. For the error norm $z$ before rounding, this gives
+\[
+ \E[z^2\mid w]\le(1-1/(2d))\|v\|^2+2\eps^2/(100^2d).
+\]
+Using $(z+\rho)^2\le(1+1/(8d))z^2+(1+8d)\rho^2$ yields
+\begin{equation}\label{eq:onevector}
+ \E[\|s-w_{\rm next}\|^2\mid w]
+ \le(1-1/(4d))\|v\|^2+\eps^2/(500d).
+\end{equation}
+After $\lceil4d\log(16/\eps^2)\rceil$ observations the mean square error is
+at most $(1/16+1/125)\eps^2$. Markov's inequality suffices. This uses
+$O(d\log(d/\eps))$ bits and attains \eqref{eq:upper} when $M/d^2$ is
+bounded by a fixed absolute constant.
+
+\subsection{Rounded batches}
+
+Fix an integer $b\ge8$, grid step $\Delta=2^{-b}$, batch length $h=256d$
+and net radius $\rho=\eps/100$. Keep $w$ fixed throughout each batch.
+Round each entry of the fresh $h\times d$ design $A$ independently to its
+two adjacent multiples of $\Delta$, with probabilities making the rounding
+unbiased. Write $B=A+E$. Conditional on $A$ and the incoming history, the
+errors are centered, independent and bounded by $\Delta$. Also store the
+$h$ residuals $y_i-a_i^*w$ rounded to the nearest multiple of $\rho$, as a
+vector $c$. Accept the batch exactly when
+\begin{equation}\label{eq:accept}
+ \|B\|_F\le4\sqrt{hd},\qquad \sigma_{\min}(B)\ge\sqrt h/2.
+\end{equation}
+On acceptance update to $w+B^\dagger c$, then project and round. Otherwise
+retain $w$. The test depends only on the design and its private rounding
+coins. If a prefix exceeds the Frobenius budget, reject immediately and
+skip the rest of the batch. This agrees with the full test since the sum of
+squares cannot decrease. For analysis we may generate the entire rounded
+design even for a skipped suffix.
+
+\paragraph{Storage, including large entries.}
+Put $D=hd$. Every retained prefix of $B/\Delta$, padded with zeros, is an
+integer vector of norm at most $4\sqrt D/\Delta$. Disjoint unit cubes
+centered at these points fit in a ball of radius $(4/\Delta+1/2)\sqrt D$.
+The ball-volume bound in Section~\ref{sec:route} shows there are at most
+$(C/\Delta)^D$ possible vectors. Store the corresponding index and use the
+free time index for the prefix length. A rejected batch needs just a flag
+in place of its arrays. In any retained row,
+\[
+ \|a_i\|\le4\sqrt{hd}+\sqrt d\,\Delta,\qquad
+ |y_i-a_i^*w|\le2\|a_i\|+\eps/100=O(d).
+\]
+Thus the residuals use $O(d\log(d/\eps))$ bits. A transition can discard an
+overflowing row before storing any residual. On inputs outside the specified
+model one may reject an out-of-range residual. Decoding the prefix and
+solving the system at a boundary need no extra persistent state.
+
+The learner will count up to
+\begin{equation}\label{eq:target}
+ j=\left\lceil\frac{2\log_2(1/\eps)+6}{b}\right\rceil
+\end{equation}
+accepted batches, then freeze the estimate. The counter requires
+$\lceil\log_2(j+1)\rceil$ bits, which together with the net index, flags
+and rounded residuals fits in $C_1 d\log(d/\eps)$ bits. Including the
+matrix, the total is at most
+\begin{equation}\label{eq:budget}
+ C_1d\log(d/\eps)+C_2d^2 b
+\end{equation}
+for absolute $C_1,C_2\ge1$. Encoding the whole prefix rather than bounding
+each entry separately avoids an extra $\log d$ factor for the matrix.
+
+\paragraph{Acceptance probability.}
+For a fixed unit vector $v$, $\|Av\|^2$ is chi-square with $h$ degrees of
+freedom. Applying its moment generating function $(1-2t)^{-h/2}$ at
+$t=(1-1/u)/2$ gives the tail bound $\exp[-h(u-1-\log u)/2]$ at $uh$,
+on the upper side for $u>1$ and the lower side for $0<u<1$. For
+$u=0.8^2,1.2^2$ the exponent in magnitude is at least $h/36$. Use a
+$1/8$-net of the unit sphere of size at most $17^d$. Except with probability
+at most $2\cdot17^d e^{-h/36}$ all net norms lie in $[0.8,1.2]\sqrt h$.
+Approximating arbitrary unit vectors by net points gives
+\[
+ \|A\|_{\op}\le\frac{1.2}{1-1/8}\sqrt h<1.38\sqrt h,\qquad
+ \sigma_{\min}(A)\ge(0.8-1.38/8)\sqrt h>0.62\sqrt h.
+\]
+For fixed unit $u,v$, conditional on $A$, the tail of $|u^*Ev|$ is at
+most $2\exp(-t^2/(2\Delta^2))$ at $t>0$. Indeed, convexity bounds the
+moment generating function of a centered variable in $[-\Delta,\Delta]$
+by $\cosh(\lambda\Delta)\le e^{\lambda^2\Delta^2/2}$, and the squared
+bilinear coefficients sum to one. Apply the bound to $1/4$-nets of sizes
+at most $9^h,9^d$ at $t=4\Delta\sqrt h$. Approximating both vectors costs
+at most $\|E\|_{\op}/2$ in the bilinear form. Hence
+$\|E\|_{\op}\le8\Delta\sqrt h$ except with probability at most
+$2\cdot9^{h+d}e^{-8h}$. On these two good events \eqref{eq:accept} follows
+from $8\Delta\le1/32$ and $\|B\|_F\le\sqrt d\|B\|_{\op}$. The two failure
+bounds sum to less than $0.1$ for $h=256d$, $d\ge32$. In particular each
+attempt succeeds with conditional probability at least $0.9$ given its
+incoming history.
+
+\paragraph{Error after acceptance.}
+With $v=s-w$ write $c=Av+e$. The noise and residual rounding give
+$\|e\|\le2\rho\sqrt h$. On acceptance, $B^\dagger B=I$, so the error
+before projection is $B^\dagger(Ev-e)$. After projection and net rounding,
+\[
+ \|s-w_{\rm next}\|\le2\|Ev\|/\sqrt h+5\rho .
+\]
+Given the incoming history $\mathcal H$, but \emph{before} conditioning on
+acceptance, centering and independence give
+$\E[\|Ev\|^2\mid\mathcal H]\le h\Delta^2\|v\|^2$. There is no need for
+centering after selection: bound the conditional second moment by dividing
+the unconditional bound by the acceptance probability. It follows that
+\begin{align}
+ \E[\|s-w_{\rm next}\|^2\mid\mathcal H,\text{accept}]
+ &\le(8/0.9)\Delta^2\|v\|^2+50\rho^2\notag\\
+ &\le 2^{-b}\|v\|^2+0.005\eps^2 .\label{eq:accepted}
+\end{align}
+
+\begin{proof}[Completion of the proof of Theorem~\ref{thm:upper}]
+Allow $2j$ batches with $j$ as in \eqref{eq:target}. The expected number
+of rejections is at most $0.2j$, so the chance of fewer than $j$ acceptances
+is at most $0.2$. To analyze the error, extend the experiment with fresh
+rows until $j$ acceptances if necessary, taking zero future noise after the
+prescribed horizon. The probability of waiting forever is zero by the
+conditional acceptance bound. While waiting, rejections leave the incoming
+estimate unchanged. Conditioning on each possible waiting time and on the
+history before its last attempt therefore gives \eqref{eq:accepted} at
+each accepted update. Iterating from zero bounds the mean square error at
+the $j$th acceptance by
+\[
+ 2^{-bj}+\frac{0.005\eps^2}{1-2^{-b}}
+ \le (1/64+0.01)\eps^2.
+\]
+This extended estimate agrees with the frozen estimate whenever the learner
+finishes on time. A union bound and Markov's inequality give failure at most
+$0.2+1/64+0.01<1/3$, without a failure term growing with $j$.
+
+Take $C_0\ge2C_1$ large enough also for the one-vector method. If
+$M\ge16 C_2d^2$, use $b=\lfloor M/(2C_2d^2)\rfloor\ge8$ in
+\eqref{eq:budget}. This fits in $M$ bits and $2jh$ satisfies
+\eqref{eq:upper}, since $b\ge M/(4C_2d^2)$. Otherwise $1+M/d^2$ is
+bounded by an absolute constant, so \eqref{eq:onevector} suffices.
+\end{proof}
+
+The sufficient vector budget is not claimed necessary. In particular, for
+very small budgets readout from a finite state alone can impose an encoding
+obstruction distinct from the cost of processing the stream. For inverse
+polynomial accuracy and $M=\lfloor d^2/4\rfloor$ the sufficient budget is
+met for all sufficiently large $d$.
+
+\section*{Finite checks}
+
+The accompanying \texttt{verify.py} uses the Python standard library.
+Run \texttt{python3 -I -B verify.py}. It checks the deletion identity in
+rational arithmetic for all orders of four noncommuting projections,
+enumerates epoch permutations and iterates the mean map
+$Z\mapsto\E[A^*ZA]$. It multiplies real projection matrices for the cyclic
+examples, including a partial traversal, and tests that reversing the two
+factors changes the many-mode product. The streaming checks compare cell
+powers with explicit replica sums, test determinant and scale identities,
+enumerate cut placements and solve rounded residual systems. The numerical
+rounding test uses a projected grid rather than allocating the nonuniform
+codebook. Finite-channel and random-design diagnostics are separate from
+the exact-label argument. These checks test particular instances, not the
+universal quantifiers in the theorems.
+
+\section*{Acknowledgments and Provenance}
+
+Parts of this work—including proof exploration, verification scripts, and manuscript drafting—were assisted by Antigravity and Codex. The authors directed the research, verified all mathematical arguments and computational checks, and take full responsibility for the final manuscript.
+
+\begin{thebibliography}{99}
+\small
+\raggedright
+\setlength{\parskip}{0pt}
+\setlength{\itemsep}{3pt}
+
+\bibitem{bjlr}
+A.~Bakhtiari, K.~Jamieson, T.~Lattimore, and L.~Ratliff.
+Adversarial bandit convex optimization with $d^{3/2}\sqrt{n}$ regret.
+\arxivref{2611.33531}, 2026.
+
+\bibitem{bel}
+S.~Bubeck, R.~Eldan, and Y.~T.~Lee.
+Kernel-based methods for bandit convex optimization.
+\emph{Journal of the ACM} 68(4), 2021. \arxivref{1607.03084}.
+
+\bibitem{ddgreedy}
+M.~Derezi\'nski and X.~Dong.
+Last-iterate convergence of randomized Kaczmarz and SGD with greedy step size.
+\emph{Proceedings of the Conference on Learning Theory}, 2026. \arxivref{2604.09909}.
+
+\bibitem{dd}
+M.~Derezi\'nski and X.~Dong.
+How AI settled the complexity of the oldest SGD algorithm.
+\arxivref{2606.29593}, 2026.
+
+\bibitem{elfving}
+T.~Elfving.
+Block-iterative methods for consistent and inconsistent linear equations.
+\emph{Numerische Mathematik} 35:1--12, 1980.
+
+\bibitem{evron22}
+I.~Evron, E.~Moroshko, R.~Ward, N.~Srebro, and D.~Soudry.
+How catastrophic can catastrophic forgetting be in linear regression?
+\emph{Proceedings of the Conference on Learning Theory}, 2022. \arxivref{2205.09588}.
+
+\bibitem{evron}
+I.~Evron, R.~Levinstein, M.~Schliserman, U.~Sherman, T.~Koren, D.~Soudry,
+and N.~Srebro. From continual learning to SGD and back: Better rates for
+continual linear models. \emph{Proceedings of the International Conference
+on Algorithmic Learning Theory}, 2026. \arxivref{2504.04579}.
+
+\bibitem{jst}
+A.~Jambulapati, A.~Sidford, and K.~Tian.
+A direct $\widetilde O(1/\eps)$ iteration parallel algorithm for optimal transport.
+\arxivref{1906.00618}, 2019.
+
+\bibitem{nt}
+D.~Needell and J.~A.~Tropp.
+Paved with good intentions: Analysis of a randomized block Kaczmarz method.
+\arxivref{1208.3805}, 2012.
+
+\bibitem{oai}
+OpenAI. \href{https://github.com/openai/math/blob/main/preprints/Memory-and-precision-in-noiseless-Gaussian-regression-September-27-2026/paper.pdf}{Memory and precision in noiseless Gaussian regression}.
+OpenAI Math, family 140, September 27, 2026.
+
+\bibitem{pw}
+Q.~Peng and P.~Wu.
+A dimension gap in bandit convex optimization: Stochastic versus adversarial regret.
+Zenodo, 2026. \href{https://doi.org/10.5281/zenodo.25394601}{doi:10.5281/zenodo.25394601}.
+
+\bibitem{rh}
+N.~Rajaraman and Y.~Han.
+The price of hidden curvature: Improved lower bounds for bandit convex optimization.
+\arxivref{2607.18652}, 2026.
+
+\bibitem{sk}
+M.~Schliserman and T.~Koren.
+Near-optimal last-iterate convergence of SGD in the smooth interpolation regime.
+\arxivref{2610.25469}, 2026.
+
+\bibitem{shamir}
+O.~Shamir.
+Fundamental limits of online and distributed algorithms for statistical learning
+and estimation. \emph{Advances in Neural Information Processing Systems} 27, 2014.
+
+\bibitem{ssv}
+V.~Sharan, A.~Sidford, and G.~Valiant.
+Memory-sample tradeoffs for linear regression with small error.
+\emph{Proceedings of the ACM Symposium on Theory of Computing}, 2019.
+\arxivref{1904.08544}.
+
+\bibitem{sd}
+J.~Steinhardt and J.~Duchi.
+Minimax rates for memory-bounded sparse linear regression.
+\emph{Proceedings of the Conference on Learning Theory}, 2015.
+
+\bibitem{sv}
+T.~Strohmer and R.~Vershynin.
+A randomized Kaczmarz algorithm with exponential convergence.
+\emph{Journal of Fourier Analysis and Applications} 15:262--278, 2009.
+\arxivref{math/0702226}.
+
+\bibitem{cyclic}
+W.~Swartworth, D.~Needell, R.~Ward, M.~Kong, and H.~Jeong.
+\href{https://proceedings.neurips.cc/paper_files/paper/2023/hash/d72ae75abaa70a3b19c5d4f436c680d1-Abstract-Conference.html}{Nearly optimal bounds for cyclic forgetting}.
+\emph{Advances in Neural Information Processing Systems} 36, 2023.
+
+\bibitem{wp}
+P.~Wu and Q.~Peng.
+Stochastic bandit convex optimization below the $17/12$ dimension exponent.
+Zenodo, 2026. \href{https://doi.org/10.5281/zenodo.25399517}{doi:10.5281/zenodo.25399517}.
+
+\bibitem{zz}
+Y.~Zhong and J.~Zhou.
+Improved last-iterate bounds for SGD with and without replacement.
+\arxivref{2611.14811}, 2026.
+
+\bibitem{zs}
+H.~Zhou and T.~Suzuki.
+Towards the query complexity of sampling under strong log-concavity and
+log-Sobolev inequalities. \arxivref{2611.05813}, 2026.
+
+\end{thebibliography}
+\end{document}
