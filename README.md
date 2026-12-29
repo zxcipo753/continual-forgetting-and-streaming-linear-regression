@@ -1,10 +1,10 @@
 # Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression
 
-Peiwei Wu and Qian Peng · December 20, 2026 · [Repository](https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression)
+Peiwei Wu and Qian Peng · v1.1.1 · December 20, 2026 · [Repository](https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression)
 
 Correspondence: [Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
 
-[Zenodo concept DOI](https://doi.org/10.5281/zenodo.25423204) · [Previous release](https://doi.org/10.5281/zenodo.25423205)
+[Zenodo concept DOI](https://doi.org/10.5281/zenodo.25423204) · [Previous release](https://doi.org/10.5281/zenodo.25425668)
 
 ## Results
 
@@ -30,7 +30,7 @@ $$
 
 The upper bound uses only the terminal state for readout, works for every signal of norm at most one, and tolerates nonanticipating additive noise bounded by $\varepsilon/100$. It uses a rounded vector at low memory and rounded batches at high memory. The lower bound does not require the sufficient storage threshold. No matching upper bound is claimed for arbitrary time-varying caps.
 
-Section 1.1 distinguishes prior i.i.d. and single-permutation results from the multi-epoch proof. It derives the uniform-in-memory Gaussian lower rate for terminal-state angular readout from OpenAI's finite-horizon bound and compares it with Sharan–Sidford–Valiant's noisy experiment. The proofs here do not rely on external manuscripts or computations.
+Section 1.1 distinguishes prior i.i.d. and single-permutation results from the multi-epoch proof. It derives the uniform-in-memory Gaussian lower rate for terminal-state angular readout from OpenAI's finite-horizon bound and compares it with Sharan–Sidford–Valiant's noisy experiment. The proofs of the numbered results are self-contained. [Zhu, Theorem 1](https://doi.org/10.21203/rs.3.rs-11817786/v1) already gives the complete-cycle order with fixed minimum nullity and free dimension. The note following “Formalization” explains how the order transfers to the dimension cap and partial cycles. Section 5 gives a direct proof with explicit constants.
 
 ## Reproduction
 
@@ -38,13 +38,31 @@ From the repository root, run:
 
 ```sh
 python3 -I -B verify.py
-tectonic main.tex
+SOURCE_DATE_EPOCH=1797724800 tectonic main.tex
 ```
 
 The verifier uses Python 3.8+ and only the standard library, without network access or input files. It checks finite examples and identities, not the universal claims. Add `--stress-seconds 60` to extend only the preliminary random diagnostic. Tectonic builds `main.pdf` from `main.tex` and may fetch TeX resources on its first run.
 
 The default checks include `wave_check(768, 10**10, 8, 4)`. They compare the squared real commutator to its predicted scale, not a fixed absolute floor. Floating tolerances are printed at startup. The rounded-batch diagnostic tests both inclusive thresholds, prefix overflow and spectral rejection, using exact rational comparisons on the dyadic Gram matrices. Its projected grid is not the nonuniform codebook in the proof.
 
+## Lean 4 companion
+
+The companion proves the ten numbered results over real spaces. It uses pair marginals or label counts for the random-order lower bound, a measurable event of stopped success for the streaming converse, and a deterministic finite-state construction for the Gaussian upper bound. The batch construction in Lean minimizes absolute residuals. The paper gives a separate proof with randomized rounding and least squares. The constants in the formal construction are sufficient bounds.
+
+Place `ContinualForgetting-lean4-e2e-v111.tar.gz` next to `main.tex`. Its SHA-256 is `0588332ea8c74d8ab3ef89ead3d0ca8860d73093a0cae3213c393df5f14474a1`. From this directory, use an empty extraction directory, Python 3 and XZ Utils.
+
+```sh
+set -e
+archive=ContinualForgetting-lean4-e2e-v111.tar.gz
+printf '%s  %s\n' 0588332ea8c74d8ab3ef89ead3d0ca8860d73093a0cae3213c393df5f14474a1 "$archive" | shasum -a 256 -c -
+dest=$(mktemp -d)
+tex="$PWD/main.tex"
+tar -xzf "$archive" -C "$dest"
+(cd "$dest" && python3 -W error -B check_scope.py "$tex" && python3 -W error -B verify_bundle.py "$tex")
+```
+
+Both checks accept the source of v1.1.0 or v1.1.1. Omit the TeX argument to check the companion alone. These commands verify stored evidence. See `SCOPE.md` for the mathematical formulations and the companion README for the pinned replay procedure.
+
 ## Citation and deposit
 
-`CITATION.cff` describes the verifier as software and gives the preprint as the preferred citation. The concept DOI identifies the series, not a new version-specific DOI. `.zenodo.json` targets the Zenodo RDM release importer, with `isVersionOf` for the concept and `isNewVersionOf` for the preceding record. The older `legacyrecord.json` schema does not list the root `version` field or the `isVersionOf` relation.
+The software entry in `CITATION.cff` describes the finite verifier. Its preferred citation is the manuscript. The concept DOI identifies the series. The preceding deposit is [v1.1.0](https://doi.org/10.5281/zenodo.25425668).

@@ -14,12 +14,11 @@ contact:
   - given-names: Qian
     family-names: Peng
     email: qianpeng@student.unimelb.edu.au
-version: "1.1.0"
+version: "1.1.1"
 date-released: "2026-12-20"
 repository-code: "https://github.com/zxcipo753/continual-forgetting-and-streaming-linear-regression"
 preferred-citation:
-  type: article
-  status: preprint
+  type: unpublished
   title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
   authors:
     - given-names: Peiwei
@@ -33,18 +32,5 @@ preferred-citation:
     name: Zenodo
   year: 2026
   date-released: "2026-12-20"
-  version: "1.1.0"
+  version: "1.1.1"
   doi: "10.5281/zenodo.25423204"
-references:
-  - type: article
-    status: preprint
-    scope: "Previous version of the manuscript"
-    title: "Sharp Last-Iterate Forgetting Laws and Bit-Time Streaming Lower Bounds in Linear Regression"
-    authors:
-      - given-names: Peiwei
-        family-names: Wu
-      - given-names: Qian
-        family-names: Peng
-    year: 2026
-    version: "1.0.0"
-    doi: "10.5281/zenodo.25423205"

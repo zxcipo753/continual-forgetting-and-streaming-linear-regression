@@ -1337,9 +1337,40 @@ Gram matrices is rational. The rounding test uses a projected grid, not the
 nonuniform codebook. These are finite diagnostics, not proofs of the
 exact-label limit or of any uniform guarantee.
 
-\section*{Acknowledgments and Provenance}
+\subsection*{Formalization}
 
-Parts of this work—including proof exploration, verification scripts, and manuscript drafting—were assisted by Antigravity and Codex. The authors directed the research, verified all mathematical arguments and computational checks, and take full responsibility for the final manuscript.
+The Lean 4 companion proves the ten numbered results over real spaces.
+It characterizes nearest fitting by feasibility and orthogonality.
+For Proposition~\ref{prop:lines} the hypotheses state the pair marginals
+or visit counts used in the proof. For Theorem~\ref{thm:bits} an independent
+seed and a tape of fresh inputs represent the learner. A measurable event
+of stopped success must imply a correct prediction at some time up to $N$,
+with the current pair available in full. The proof derives the routing
+estimate for exact labels from the product design assumptions.
+
+The formal proof of Theorem~\ref{thm:upper} constructs a deterministic
+finite-state learner for each eligible budget, before the signal and
+adapted noise are chosen. It uses a damped update or rounded batches with
+an absolute-residual fit. The constants $10^6$ in the sufficient memory
+threshold and $10^{10}$ in the sample bound witness existence.
+We make no claim of optimal numerical constants.
+The script \texttt{verify.py} checks only finite examples.
+
+\paragraph{Prior work on the cyclic rate.}
+Zhu~\cite[Theorem 1]{zhu} obtained the order in
+Theorem~\ref{thm:cycle} for complete cycles with minimum nullity exactly
+$q$ and free ambient dimension. The construction also uses a prescribed
+Fourier return. The order extends to our dimension cap by taking
+$q'=\lfloor q/3\rfloor$ for $q\ge3$, since Zhu's examples use at most
+$3q'$ dimensions. Extra coordinates can be constrained to zero.
+For $q=1,2$ a planar example suffices. Even a partial cycle can be
+handled by starting partway through the first of $n+1$ cycles and
+counting the last $n$ cycles. Section~\ref{sec:construction} gives a
+direct construction with explicit constants for both horizons.
+
+\section*{Author contributions and use of AI}
+
+Peiwei Wu and Qian Peng conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{99}
 \small
@@ -1422,7 +1453,7 @@ Memory-sample tradeoffs for linear regression with small error.
 \bibitem{sd}
 J.~Steinhardt and J.~Duchi.
 Minimax rates for memory-bounded sparse linear regression.
-\emph{Proceedings of the Conference on Learning Theory}, 2015.
+\emph{Conference on Learning Theory}, PMLR 40:1564--1587, 2015.
 
 \bibitem{sv}
 T.~Strohmer and R.~Vershynin.
@@ -1443,7 +1474,12 @@ Tight convergence bounds for the classical Kaczmarz method.
 \bibitem{zz}
 Y.~Zhong and J.~Zhou.
 Improved last-iterate bounds for SGD with and without replacement.
-\arxivref{2611.14811}, 2026.
+\href{https://arxiv.org/abs/2611.14811v1}{arXiv:2611.14811}, November 2026.
+
+\bibitem{zhu}
+J.~Zhu.
+\href{https://doi.org/10.21203/rs.3.rs-11817786/v1}{Sharp cyclic forgetting in linear regression}.
+Research Square, November 2026.
 
 \end{thebibliography}
 \end{document}
